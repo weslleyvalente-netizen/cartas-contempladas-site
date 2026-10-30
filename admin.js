@@ -3,7 +3,25 @@ const appContainer = document.getElementById('appContainer');
 const adminError = document.getElementById('adminError');
 const loginError = document.getElementById('loginError');
 
+// Quando o login expira com a aba aberta, o Supabase passa a tratar as gravações
+// como anônimas e responde com erro de RLS/JWT — sem isso o admin só mostra um
+// erro técnico de banco.
+function erroDeSessao(mensagem) {
+    return /row-level security|jwt expired|invalid jwt|not authenticated/i.test(mensagem);
+}
+
+async function voltarParaLoginPorSessao() {
+    await supabaseClient.auth.signOut();
+    await verificarSessao();
+    mostrarErro(loginError, 'Sua sessão expirou (ou esta conta não tem permissão de administrador). Entre novamente.');
+}
+
 function mostrarErro(el, mensagem) {
+    if (el === adminError && erroDeSessao(mensagem)) {
+        mostrarErro(adminError, '');
+        voltarParaLoginPorSessao();
+        return;
+    }
     el.textContent = mensagem;
     el.style.display = mensagem ? 'block' : 'none';
 }
