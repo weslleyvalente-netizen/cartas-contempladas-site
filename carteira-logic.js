@@ -136,12 +136,17 @@ function registroDaConfirmacao(cota, escolha, agoraIso) {
   const temContemplacao = situacao === 'contemplada' || situacao === 'lance_a_pagar';
   const registro = {
     portal_situacao: situacao,
-    portal_data: temContemplacao ? cota.portal_data || cota.data_contemplacao || null : null,
+    portal_data: null,
     portal_lance_valor: situacao === 'lance_a_pagar' ? Number(lanceValor) || null : null,
     portal_lance_vencimento: situacao === 'lance_a_pagar' ? lanceVencimento || null : null,
     portal_consultado_em: agoraIso
   };
-  if (!temContemplacao) {
+  // Uma contemplação mais nova na planilha substitui a data e o tipo antigos.
+  const nova = Boolean(cota.data_contemplacao && cota.portal_data && cota.data_contemplacao > cota.portal_data);
+  if (temContemplacao) {
+    registro.portal_data = (nova ? cota.data_contemplacao : cota.portal_data || cota.data_contemplacao) || null;
+    if (nova) registro.portal_tipo = null;
+  } else {
     registro.portal_tipo = null;
     registro.portal_entrega = null;
   }

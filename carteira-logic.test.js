@@ -262,6 +262,12 @@ describe('contemplação confirmada no Newkey', () => {
     expect(r).toMatchObject({ portal_data: '2026-12-28', portal_lance_valor: 500.5, portal_lance_vencimento: '2027-01-08' });
   });
 
+  it('contemplada de novo usa a data mais recente e descarta o tipo antigo', () => {
+    const r = registroDaConfirmacao(cota({ data_contemplacao: '2027-02-26', portal_data: '2026-11-26', portal_tipo: 'LL 38%' }),
+      { situacao: 'contemplada' }, '2027-03-01T12:00:00Z');
+    expect(r).toMatchObject({ portal_data: '2027-02-26', portal_tipo: null });
+  });
+
   it('sem escolha não registra nada', () => {
     expect(registroDaConfirmacao(cota({}), { situacao: '' }, '2026-12-09T12:00:00Z')).toEqual({});
   });
