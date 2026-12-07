@@ -578,3 +578,29 @@ option {
     display: none;
 }
 
+
+/* ---- Carteira Própria ---- */
+.carteira-barra { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; }
+.carteira-barra .filter-group { min-width: 220px; }
+.carteira-importar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; color: var(--color-slate-500); }
+.carteira-aviso { background: var(--color-banner-bg); color: var(--color-banner-text); border-radius: 8px; padding: 10px 14px; margin-bottom: 15px; }
+.carteira-pendencias, .carteira-historico { list-style: none; }
+.carteira-pendencias li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; padding: 8px 12px; border-left: 4px solid var(--color-border); border-bottom: 1px solid var(--color-border-subtle); }
+.carteira-pendencias li strong { min-width: 110px; }
+.carteira-pendencias .pendencia-atraso { border-left-color: var(--color-red-500); }
+.carteira-pendencias .pendencia-atraso strong { color: var(--color-red-500); }
+.carteira-pendencias .pendencia-vencendo { border-left-color: oklch(70% .15 70); }
+.carteira-pendencias .pendencia-contemplacao_nova,
+.carteira-pendencias .pendencia-a_publicar { border-left-color: var(--color-teal-500); }
+.carteira-link { background: none; border: 0; padding: 0; color: var(--color-teal-600); font: inherit; text-decoration: underline; cursor: pointer; }
+.carteira-indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.carteira-indicador, .carteira-dados > div { background: var(--color-cream-100); border: 1px solid var(--color-border-subtle); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; }
+.carteira-indicador span, .carteira-dados span { font-size: 12px; color: var(--color-slate-500); }
+.carteira-indicador strong { font-size: 20px; }
+.carteira-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 15px; }
+.carteira-abas { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.carteira-acoes { white-space: nowrap; }
+.carteira-alerta { color: var(--color-red-500); font-weight: 700; }
+#detalheBox h3 { margin: 18px 0 8px; }
+#titularForm textarea, #detalheForm input, #titularForm input, #lancamentoForm input { width: 100%; }
+#titularForm textarea { padding: 8px; border: 1px solid var(--color-border); border-radius: 8px; font: inherit; }

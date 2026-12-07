@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Carteira Própria - Moto e Trilha</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" href="/favicon.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container" id="semSessao" style="display:none;">
+        <div class="admin-login-box">
+            <h1>🔐 Carteira Própria</h1>
+            <p id="semSessaoMensagem">Entre no admin para acessar a carteira.</p>
+            <a href="/admin" class="btn btn-primary" style="margin-top:15px; display:inline-block;">Ir para o login</a>
+        </div>
+    </div>
+
+    <div class="container" id="appContainer" style="display:none;">
+        <div class="admin-header">
+            <h1>📁 Carteira Própria</h1>
+            <div>
+                <a href="/admin" class="btn btn-clear">Cartas (admin)</a>
+                <button class="btn btn-clear" id="logoutBtn">Sair</button>
+            </div>
+        </div>
+
+        <div id="carteiraErro" class="admin-error"></div>
+        <div id="carteiraAviso" class="carteira-aviso" style="display:none;"></div>
+
+        <div class="carteira-barra">
+            <div class="filter-group">
+                <label for="filtroTitular">Titular</label>
+                <select id="filtroTitular"></select>
+            </div>
+            <div class="carteira-importar">
+                <span id="ultimaImportacao"></span>
+                <button class="btn btn-primary" id="importarPlanilhaBtn">Importar Gestão de Carteira</button>
+                <input type="file" id="importarPlanilhaInput" accept=".xlsx" hidden>
+            </div>
+        </div>
+        <div id="importacaoBox" class="admin-form-box" style="display:none;">
+            <p id="importacaoResumo"></p>
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <button class="btn btn-primary" id="confirmarImportacaoBtn">Importar</button>
+                <button class="btn btn-clear" id="cancelarImportacaoBtn">Cancelar</button>
+            </div>
+        </div>
+
+        <div class="admin-section">
+            <h2>Pendências</h2>
+            <ul id="listaPendencias" class="carteira-pendencias"></ul>
+        </div>
+
+        <div class="carteira-indicadores" id="indicadores"></div>
+
+        <div class="admin-section">
+            <h2>Cotas</h2>
+            <div class="carteira-abas" id="abas"></div>
+            <div class="admin-table-wrap">
+                <table class="admin-table" id="cotasTable">
+                    <thead>
+                        <tr><th>Grupo/Cota</th><th>Titular</th><th>Bem</th><th>Crédito</th><th>Pagas/Restam</th><th>Atraso</th><th>Vencimento</th><th>Contemplação</th><th>Situação</th><th></th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="admin-section" id="detalheBox" style="display:none;">
+            <div class="admin-section-header">
+                <h2 id="detalheTitulo"></h2>
+                <button class="btn btn-clear" id="fecharDetalheBtn">Fechar</button>
+            </div>
+            <div id="detalheDados" class="carteira-dados"></div>
+
+            <form id="detalheForm" class="admin-form-box">
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label for="detEstrategia">Como pretende contemplar</label>
+                        <select id="detEstrategia">
+                            <option value="">Não definido</option>
+                            <option value="lance">Ofertar lance</option>
+                            <option value="sorteio">Aguardar sorteio</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="detCarta">Carta anunciada no site</label>
+                        <select id="detCarta"></select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="detObservacoes">Observações</label>
+                        <input type="text" id="detObservacoes">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top:12px;">Salvar</button>
+            </form>
+
+            <h3>Capital investido: <span id="detalheInvestido"></span></h3>
+            <form id="lancamentoForm" class="admin-form-box">
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label for="lanTipo">Tipo</label>
+                        <select id="lanTipo">
+                            <option value="aquisicao">Aquisição da cota</option>
+                            <option value="parcela">Parcela paga</option>
+                            <option value="lance">Lance pago</option>
+                            <option value="outro">Outro custo</option>
+                            <option value="venda">Venda (recebido)</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="lanData">Data</label>
+                        <input type="date" id="lanData" required>
+                    </div>
+                    <div class="filter-group">
+                        <label for="lanValor">Valor (R$)</label>
+                        <input type="number" step="0.01" min="0.01" id="lanValor" required>
+                    </div>
+                    <div class="filter-group">
+                        <label for="lanDescricao">Descrição</label>
+                        <input type="text" id="lanDescricao">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top:12px;">Adicionar lançamento</button>
+            </form>
+            <div class="admin-table-wrap">
+                <table class="admin-table" id="lancamentosTable">
+                    <thead><tr><th>Data</th><th>Tipo</th><th>Valor</th><th>Descrição</th><th></th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <h3>Histórico de mudanças</h3>
+            <ul id="detalheHistorico" class="carteira-historico"></ul>
+        </div>
+
+        <div class="admin-section">
+            <h2>Titulares</h2>
+            <form id="titularForm" class="admin-form-box">
+                <input type="hidden" id="titId">
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label for="titNome">Nome de exibição</label>
+                        <input type="text" id="titNome" required>
+                    </div>
+                    <div class="filter-group">
+                        <label for="titPortal">Nome completo como está no portal (um por linha)</label>
+                        <textarea id="titPortal" rows="2" required></textarea>
+                    </div>
+                </div>
+                <div style="display:flex; gap:10px; margin-top:12px;">
+                    <button type="submit" class="btn btn-primary">Salvar titular</button>
+                    <button type="button" class="btn btn-clear" id="cancelarTitularBtn">Limpar</button>
+                </div>
+            </form>
+            <div class="admin-table-wrap">
+                <table class="admin-table" id="titularesTable">
+                    <thead><tr><th>Titular</th><th>Nome no portal</th><th>Status</th><th></th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script src="carteira-logic.js"></script>
+    <script src="carteira.js"></script>
+</body>
+</html>
