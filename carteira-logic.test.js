@@ -1,6 +1,6 @@
 const {
   normalizarNome, recalcularArea, lerPlanilha, selecionarCotas,
-  situacaoDaCota, montarPendencias, calcularResumo
+  situacaoDaCota, montarPendencias, calcularResumo, contemplacaoDaCota, registroDaConfirmacao
 } = require('./carteira-logic.js');
 
 const CABECALHO = ['Contrato', 'Grupo', 'Cota', 'Versão', 'Data Venda', 'Data Vencimento', 'CPF Vendedor',
@@ -103,7 +103,7 @@ describe('situacaoDaCota', () => {
     expect(situacaoDaCota(cota({ carta_propria_id: 5 }), { vendida_em: null })).toBe('a_venda');
     expect(situacaoDaCota(cota({ data_cancelamento: '2026-01-01' }))).toBe('cancelada');
     expect(situacaoDaCota(cota({ data_contemplacao: '2026-01-01', data_entrega: '2026-02-01' }))).toBe('entregue');
-    expect(situacaoDaCota(cota({ data_contemplacao: '2026-01-01' }))).toBe('a_publicar');
+    expect(situacaoDaCota(cota({ portal_situacao: 'contemplada', portal_consultado_em: '2026-12-07T15:00:00Z' }))).toBe('a_publicar');
     expect(situacaoDaCota(cota({}))).toBe('a_contemplar');
   });
 
@@ -118,8 +118,8 @@ describe('montarPendencias', () => {
 
   it('ordena atraso, vencimento, contemplação nova e publicação', () => {
     const p = montarPendencias([
-      cota({ id: 4, data_contemplacao: '2026-04-23' }),
-      cota({ id: 3, data_contemplacao: '2026-11-30' }),
+      cota({ id: 4, data_contemplacao: '2026-04-23', portal_situacao: 'contemplada', portal_consultado_em: '2026-12-07T15:00:00Z' }),
+      cota({ id: 3, data_contemplacao: '2026-11-30', portal_situacao: 'contemplada', portal_consultado_em: '2026-12-07T15:00:00Z' }),
       cota({ id: 2, data_vencimento: '2026-12-10' }),
       cota({ id: 1, parcelas_atraso: 2 })
     ], new Map(), hoje);
@@ -160,7 +160,7 @@ describe('calcularResumo', () => {
   it('soma só o que está na carteira e não conta venda como investimento', () => {
     const r = calcularResumo(
       [
-        cota({ id: 1, valor_bem: 1000, data_contemplacao: '2026-01-01', parcelas_atraso: 1 }),
+        cota({ id: 1, valor_bem: 1000, data_contemplacao: '2026-01-01', parcelas_atraso: 1, portal_situacao: 'contemplada', portal_consultado_em: '2026-12-07T15:00:00Z' }),
         cota({ id: 2, valor_bem: 2000, carta_propria_id: 5 }),
         cota({ id: 3, valor_bem: 4000, vinculo: 'a_confirmar' })
       ],
@@ -176,5 +176,93 @@ describe('calcularResumo', () => {
       confirmadas: 1, credito: 1000, investido: 400, emAtraso: 1, contempladas: 1,
       aPublicar: 1, aVenda: 0, vendidas: 1, aConfirmar: 1
     });
+  });
+});
+
+describe('contemplação confirmada no Newkey', () => {
+  const consulta = { portal_consultado_em: '2026-12-07T15:00:00Z' };
+  const hoje = '2026-12-07';
+
+  it('data só da planilha fica para conferir, nunca a publicar', () => {
+    const c = cota({ data_contemplacao: '2026-10-19' });
+    expect(contemplacaoDaCota(c)).toBe('conferir');
+    expect(situacaoDaCota(c)).toBe('conferir');
+  });
+
+  it('o Newkey vale mais que a planilha', () => {
+    const c = cota({ data_contemplacao: '2026-10-19', portal_situacao: 'desclassificada', ...consulta });
+    expect(contemplacaoDaCota(c)).toBe('desclassificada');
+    expect(situacaoDaCota(c)).toBe('a_contemplar');
+  });
+
+  it('planilha com contemplação posterior à consulta pede nova conferência', () => {
+    const c = cota({ data_contemplacao: '2026-12-28', portal_situacao: 'nao_contemplada', ...consulta });
+    expect(contemplacaoDaCota(c)).toBe('conferir');
+  });
+
+  it('lance a pagar tem situação própria e entrega do portal conta como entregue', () => {
+    expect(situacaoDaCota(cota({ portal_situacao: 'lance_a_pagar', ...consulta }))).toBe('lance_a_pagar');
+    expect(situacaoDaCota(cota({ portal_situacao: 'contemplada', portal_entrega: '2026-05-04', ...consulta }))).toBe('entregue');
+  });
+
+  it('lance a pagar é a primeira pendência, com valor e vencimento', () => {
+    const p = montarPendencias([
+      cota({ id: 1, parcelas_atraso: 1 }),
+      cota({ id: 2, portal_situacao: 'lance_a_pagar', portal_lance_valor: 6772.13, portal_lance_vencimento: '2026-12-09', ...consulta })
+    ], new Map(), hoje);
+    expect(p.map((x) => [x.tipo, x.cotaId])).toEqual([['lance', 2], ['atraso', 1]]);
+    expect(p[0].texto).toContain('6.772,13');
+    expect(p[0].texto).toContain('09/12/2026');
+  });
+
+  it('lance com boleto vencido avisa que venceu', () => {
+    const p = montarPendencias([cota({ id: 1, portal_situacao: 'lance_a_pagar',
+      portal_lance_vencimento: '2026-12-05', ...consulta })], new Map(), hoje);
+    expect(p[0].texto).toContain('venceu em 05/12/2026');
+  });
+
+  it('contemplada sem confirmação vira pendência de conferência', () => {
+    const p = montarPendencias([cota({ id: 1, data_contemplacao: '2026-10-19' })], new Map(), hoje);
+    expect(p.map((x) => x.tipo)).toEqual(['conferir']);
+  });
+
+  it('usa a data do portal para a pendência de nova contemplação', () => {
+    const p = montarPendencias([cota({ id: 1, portal_situacao: 'contemplada', portal_data: '2026-11-26', ...consulta })], new Map(), hoje);
+    expect(p[0].tipo).toBe('contemplacao_nova');
+    expect(p[0].texto).toContain('26/11/2026');
+  });
+
+  it('o resumo não conta desclassificada nem lance a pagar como contemplada', () => {
+    const r = calcularResumo([
+      cota({ id: 1, data_contemplacao: '2026-10-19', portal_situacao: 'desclassificada', ...consulta }),
+      cota({ id: 2, portal_situacao: 'lance_a_pagar', ...consulta }),
+      cota({ id: 3, portal_situacao: 'contemplada', ...consulta })
+    ], new Map(), []);
+    expect(r.contempladas).toBe(1);
+    expect(r.aPublicar).toBe(1);
+  });
+
+  it('registrar "contemplada" limpa o boleto do lance e mantém a data', () => {
+    const r = registroDaConfirmacao(
+      cota({ portal_situacao: 'lance_a_pagar', portal_data: '2026-11-26', portal_lance_valor: 998.27, portal_lance_vencimento: '2026-12-09' }),
+      { situacao: 'contemplada' }, '2026-12-09T12:00:00Z');
+    expect(r).toEqual({ portal_situacao: 'contemplada', portal_data: '2026-11-26', portal_lance_valor: null,
+      portal_lance_vencimento: null, portal_consultado_em: '2026-12-09T12:00:00Z' });
+  });
+
+  it('registrar "desclassificada" apaga data, tipo e boleto antigos', () => {
+    const r = registroDaConfirmacao(cota({ portal_situacao: 'contemplada', portal_data: '2026-11-26' }),
+      { situacao: 'desclassificada' }, '2026-12-10T12:00:00Z');
+    expect(r).toMatchObject({ portal_data: null, portal_tipo: null, portal_entrega: null, portal_lance_valor: null });
+  });
+
+  it('registrar "lance a pagar" guarda valor e vencimento informados', () => {
+    const r = registroDaConfirmacao(cota({ data_contemplacao: '2026-12-28' }),
+      { situacao: 'lance_a_pagar', lanceValor: '500.5', lanceVencimento: '2027-01-08' }, '2026-12-29T12:00:00Z');
+    expect(r).toMatchObject({ portal_data: '2026-12-28', portal_lance_valor: 500.5, portal_lance_vencimento: '2027-01-08' });
+  });
+
+  it('sem escolha não registra nada', () => {
+    expect(registroDaConfirmacao(cota({}), { situacao: '' }, '2026-12-09T12:00:00Z')).toEqual({});
   });
 });

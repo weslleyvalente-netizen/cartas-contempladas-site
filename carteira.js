@@ -9,22 +9,30 @@ const $ = (id) => document.getElementById(id);
 
 const ROTULO_SITUACAO = {
     a_confirmar: 'A confirmar', excluida: 'Excluída', a_contemplar: 'A contemplar', a_publicar: 'Contemplada',
-    entregue: 'Bem entregue', a_venda: 'À venda', vendida: 'Vendida', cancelada: 'Cancelada'
+    entregue: 'Bem entregue', a_venda: 'À venda', vendida: 'Vendida', cancelada: 'Cancelada',
+    lance_a_pagar: 'Lance a pagar', conferir: 'Conferir no Newkey'
 };
+const ROTULO_CONTEMPLACAO = {
+    contemplada: 'Contemplada', lance_a_pagar: 'Lance a pagar', desclassificada: 'Desclassificada',
+    nao_contemplada: 'Não contemplada'
+};
+const EM_CARTEIRA = ['a_contemplar', 'lance_a_pagar', 'conferir', 'a_publicar', 'entregue', 'a_venda'];
 const ROTULO_PENDENCIA = {
-    atraso: 'Atraso', vencendo: 'A vencer', contemplacao_nova: 'Contemplou', a_publicar: 'A publicar',
+    lance: 'Pagar lance', conferir: 'Conferir', atraso: 'Atraso', vencendo: 'A vencer', contemplacao_nova: 'Contemplou', a_publicar: 'A publicar',
     ausente: 'Conferir', desatualizada: 'Desatualizado', a_confirmar: 'Confirmar'
 };
 const ROTULO_LANCAMENTO = { aquisicao: 'Aquisição', parcela: 'Parcela', lance: 'Lance', outro: 'Outro', venda: 'Venda' };
 const ROTULO_CAMPO = {
     valor_bem: 'Valor do bem', data_contemplacao: 'Contemplação', data_entrega: 'Entrega do bem',
     data_cancelamento: 'Cancelamento', parcelas_pagas: 'Parcelas pagas', parcelas_a_pagar: 'Parcelas a pagar',
-    parcelas_atraso: 'Parcelas em atraso', data_vencimento: 'Vencimento'
+    parcelas_atraso: 'Parcelas em atraso', data_vencimento: 'Vencimento', portal_situacao: 'Confirmado no Newkey'
 };
 const ABAS = [
-    ['carteira', 'Em carteira', (s) => ['a_contemplar', 'a_publicar', 'entregue', 'a_venda'].includes(s)],
+    ['carteira', 'Em carteira', (s) => EM_CARTEIRA.includes(s)],
     ['a_confirmar', 'A confirmar', (s) => s === 'a_confirmar'],
     ['a_contemplar', 'A contemplar', (s) => s === 'a_contemplar'],
+    ['lance_a_pagar', 'Lance a pagar', (s) => s === 'lance_a_pagar'],
+    ['conferir', 'Conferir no Newkey', (s) => s === 'conferir'],
     ['a_publicar', 'Contempladas a publicar', (s) => s === 'a_publicar'],
     ['a_venda', 'À venda', (s) => s === 'a_venda'],
     ['vendida', 'Vendidas', (s) => s === 'vendida'],
@@ -95,6 +103,23 @@ async function carregarTudo() {
     desenhar();
 }
 
+// Texto da coluna Contemplação: o que o Newkey confirmou, ou a data da planilha.
+function textoContemplacao(cota) {
+    const estadoAtual = contemplacaoDaCota(cota);
+    const dataAtual = cota.portal_data || cota.data_contemplacao;
+    if (estadoAtual === 'desclassificada') return 'Desclassificada';
+    if (estadoAtual === 'conferir') return `${data(cota.data_contemplacao)} (só na planilha)`;
+    if (estadoAtual === 'nao_contemplada' || !dataAtual) return '—';
+    const tipo = cota.portal_tipo
+        || (cota.tipo_contemplacao ? (cota.tipo_contemplacao === 'SO' ? 'sorteio' : 'lance') : '');
+    return `${data(dataAtual)}${tipo ? ` (${tipo})` : ''}`;
+}
+
+function textoConfirmacao(cota) {
+    if (!cota.portal_situacao) return 'Ainda não conferida';
+    return `${ROTULO_CONTEMPLACAO[cota.portal_situacao]} em ${new Date(cota.portal_consultado_em).toLocaleDateString('pt-BR')}`;
+}
+
 function cotasFiltradas() {
     const filtro = Number(estado.titularFiltro);
     return filtro ? estado.cotas.filter((c) => c.titular_id === filtro) : estado.cotas;
@@ -160,8 +185,7 @@ function desenharCotas() {
                 ? `<button class="btn btn-clear" data-vinculo="a_confirmar" data-id="${c.id}">Rever</button>`
                 : `<button class="btn btn-clear" data-abrir="${c.id}">Abrir</button>
                    <button class="btn btn-clear" data-vinculo="excluida" data-id="${c.id}">Tirar</button>`;
-        const contemplacao = c.data_contemplacao
-            ? `${data(c.data_contemplacao)}${c.tipo_contemplacao ? ` (${c.tipo_contemplacao === 'SO' ? 'sorteio' : 'lance'})` : ''}` : '—';
+        const contemplacao = textoContemplacao(c);
         return `<tr>
             <td>${escapar(c.grupo)}/${escapar(c.cota)}</td>
             <td>${escapar(nomeTitular(c.titular_id))}</td>
@@ -200,12 +224,16 @@ function desenharDetalhe() {
         ['Valor do bem', moeda(cota.valor_bem)], ['Pago à administradora', moeda(cota.valor_pago_adm)],
         ['Parcelas pagas / restantes', `${cota.parcelas_pagas ?? '—'} / ${cota.parcelas_a_pagar ?? '—'}`],
         ['Em atraso', cota.parcelas_atraso || 0], ['Vencimento', data(cota.data_vencimento)],
-        ['Contemplação', data(cota.data_contemplacao)], ['Entrega do bem', data(cota.data_entrega)],
+        ['Contemplação', textoContemplacao(cota)], ['Conferido no Newkey', textoConfirmacao(cota)],
+        ['Entrega do bem', data(cota.data_entrega || cota.portal_entrega)],
         ['Encerramento do grupo', data(cota.data_encerramento)],
         ['Atualizado em', cota.ultima_sincronizacao ? new Date(cota.ultima_sincronizacao).toLocaleString('pt-BR') : '—']
     ];
     $('detalheDados').innerHTML = dados.map(([r, v]) => `<div><span>${r}</span><strong>${escapar(v)}</strong></div>`).join('');
 
+    $('detConfirmacao').value = '';
+    $('detLanceValor').value = cota.portal_lance_valor ?? '';
+    $('detLanceVencimento').value = cota.portal_lance_vencimento || '';
     $('detEstrategia').value = cota.estrategia || '';
     $('detObservacoes').value = cota.observacoes || '';
     const ligadas = new Set(estado.cotas.filter((c) => c.id !== cota.id).map((c) => c.carta_propria_id));
@@ -332,7 +360,13 @@ async function salvarTitular(evento) {
 
 async function salvarDetalhe(evento) {
     evento.preventDefault();
+    const cota = estado.cotas.find((c) => c.id === estado.cotaAberta);
     const registro = {
+        ...registroDaConfirmacao(cota, {
+            situacao: $('detConfirmacao').value,
+            lanceValor: $('detLanceValor').value,
+            lanceVencimento: $('detLanceVencimento').value
+        }, new Date().toISOString()),
         estrategia: $('detEstrategia').value || null,
         observacoes: $('detObservacoes').value.trim() || null,
         carta_propria_id: Number($('detCarta').value) || null

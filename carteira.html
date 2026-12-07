@@ -79,6 +79,24 @@
             <form id="detalheForm" class="admin-form-box">
                 <div class="filter-grid">
                     <div class="filter-group">
+                        <label for="detConfirmacao">Conferi no Newkey agora</label>
+                        <select id="detConfirmacao">
+                            <option value="">Manter como está</option>
+                            <option value="contemplada">Contemplada (sem lance em aberto)</option>
+                            <option value="lance_a_pagar">Lance a pagar</option>
+                            <option value="desclassificada">Desclassificada</option>
+                            <option value="nao_contemplada">Não contemplada</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label for="detLanceValor">Boleto do lance (R$)</label>
+                        <input type="number" step="0.01" min="0.01" id="detLanceValor">
+                    </div>
+                    <div class="filter-group">
+                        <label for="detLanceVencimento">Vencimento do lance</label>
+                        <input type="date" id="detLanceVencimento">
+                    </div>
+                    <div class="filter-group">
                         <label for="detEstrategia">Como pretende contemplar</label>
                         <select id="detEstrategia">
                             <option value="">Não definido</option>

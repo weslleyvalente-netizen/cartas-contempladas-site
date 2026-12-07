@@ -119,13 +119,44 @@ function selecionarCotas(itens, titulares) {
   return [...porContrato.values()];
 }
 
+// O que vale sobre a contemplação é o que foi confirmado no Newkey: a data da
+// planilha é só a última contemplação, mesmo que o lance não tenha sido pago.
+// Uma data da planilha posterior à consulta pede nova conferência.
+function contemplacaoDaCota(cota) {
+  const consulta = String(cota.portal_consultado_em || '').slice(0, 10);
+  if (cota.portal_situacao && !(cota.data_contemplacao && cota.data_contemplacao > consulta)) {
+    return cota.portal_situacao;
+  }
+  return cota.data_contemplacao ? 'conferir' : 'nao_contemplada';
+}
+
+function registroDaConfirmacao(cota, escolha, agoraIso) {
+  const { situacao, lanceValor, lanceVencimento } = escolha;
+  if (!situacao) return {};
+  const temContemplacao = situacao === 'contemplada' || situacao === 'lance_a_pagar';
+  const registro = {
+    portal_situacao: situacao,
+    portal_data: temContemplacao ? cota.portal_data || cota.data_contemplacao || null : null,
+    portal_lance_valor: situacao === 'lance_a_pagar' ? Number(lanceValor) || null : null,
+    portal_lance_vencimento: situacao === 'lance_a_pagar' ? lanceVencimento || null : null,
+    portal_consultado_em: agoraIso
+  };
+  if (!temContemplacao) {
+    registro.portal_tipo = null;
+    registro.portal_entrega = null;
+  }
+  return registro;
+}
+
 function situacaoDaCota(cota, carta) {
   if (cota.vinculo !== 'confirmada') return cota.vinculo;
   if (carta && carta.vendida_em) return 'vendida';
   if (cota.carta_propria_id) return 'a_venda';
   if (cota.data_cancelamento) return 'cancelada';
-  if (cota.data_entrega) return 'entregue';
-  if (cota.data_contemplacao) return 'a_publicar';
+  if (cota.data_entrega || cota.portal_entrega) return 'entregue';
+  const contemplacao = contemplacaoDaCota(cota);
+  if (contemplacao === 'contemplada') return 'a_publicar';
+  if (contemplacao === 'lance_a_pagar' || contemplacao === 'conferir') return contemplacao;
   return 'a_contemplar';
 }
 
@@ -139,7 +170,7 @@ function formatarDataBr(iso) {
 }
 
 const PRIORIDADE = {
-  atraso: 1, vencendo: 2, contemplacao_nova: 3, a_publicar: 4,
+  lance: 0, conferir: 3, atraso: 1, vencendo: 2, contemplacao_nova: 3, a_publicar: 4,
   ausente: 5, desatualizada: 6, a_confirmar: 7
 };
 
@@ -153,7 +184,23 @@ function montarPendencias(cotas, cartas, hojeIso) {
   for (const cota of cotas) {
     const situacao = situacaoDaCota(cota, cartas.get(cota.carta_propria_id));
     if (situacao === 'a_confirmar') { aConfirmar += 1; continue; }
-    if (['excluida', 'vendida', 'cancelada'].includes(situacao)) continue;
+    if (['excluida', 'cancelada'].includes(situacao)) continue;
+
+    // Lance em aberto derruba a contemplação: avisa até em cota já vendida.
+    if (contemplacaoDaCota(cota) === 'lance_a_pagar') {
+      const valor = cota.portal_lance_valor
+        ? ` de R$ ${Number(cota.portal_lance_valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '';
+      const vence = cota.portal_lance_vencimento;
+      const prazo = !vence ? ' em aberto'
+        : diasEntre(hojeIso, vence) < 0 ? ` venceu em ${formatarDataBr(vence)}: confira no Newkey`
+          : ` vence em ${formatarDataBr(vence)}`;
+      incluir('lance', cota, vence || null, `Boleto do lance${valor}${prazo}`);
+    }
+    if (situacao === 'vendida') continue;
+    if (situacao === 'conferir') {
+      incluir('conferir', cota, cota.data_contemplacao,
+        `Planilha mostra contemplação em ${formatarDataBr(cota.data_contemplacao)}: confirme no Newkey`);
+    }
 
     if (cota.parcelas_atraso > 0) {
       incluir('atraso', cota, cota.data_vencimento,
@@ -165,14 +212,13 @@ function montarPendencias(cotas, cartas, hojeIso) {
         incluir('vencendo', cota, cota.data_vencimento, `Parcela vence em ${formatarDataBr(cota.data_vencimento)}`);
       }
     }
-    if (cota.data_contemplacao && !cota.data_entrega) {
-      const recente = diasEntre(cota.data_contemplacao, hojeIso) <= DIAS_CONTEMPLACAO_NOVA;
-      const quando = formatarDataBr(cota.data_contemplacao);
-      if (situacao === 'a_publicar') {
-        incluir(recente ? 'contemplacao_nova' : 'a_publicar', cota, cota.data_contemplacao,
-          recente ? `Nova contemplação em ${quando}, aguardando importação para venda`
-            : `Contemplada em ${quando}, aguardando importação para venda`);
-      }
+    if (situacao === 'a_publicar') {
+      const dataContemplacao = cota.portal_data || cota.data_contemplacao;
+      const recente = Boolean(dataContemplacao) && diasEntre(dataContemplacao, hojeIso) <= DIAS_CONTEMPLACAO_NOVA;
+      const quando = dataContemplacao ? ` em ${formatarDataBr(dataContemplacao)}` : '';
+      incluir(recente ? 'contemplacao_nova' : 'a_publicar', cota, dataContemplacao,
+        recente ? `Nova contemplação${quando}, aguardando importação para venda`
+          : `Contemplada${quando}, aguardando importação para venda`);
     }
     if (cota.ausente_na_ultima) {
       incluir('ausente', cota, null, 'Não veio na última planilha importada: confira no portal');
@@ -208,7 +254,7 @@ function calcularResumo(cotas, cartas, lancamentos) {
     resumo.confirmadas += 1;
     resumo.credito += Number(cota.valor_bem) || 0;
     if (cota.parcelas_atraso > 0) resumo.emAtraso += 1;
-    if (cota.data_contemplacao) resumo.contempladas += 1;
+    if (situacao === 'entregue' || contemplacaoDaCota(cota) === 'contemplada') resumo.contempladas += 1;
     if (situacao === 'a_publicar') resumo.aPublicar += 1;
     if (situacao === 'a_venda') resumo.aVenda += 1;
   }
@@ -221,6 +267,7 @@ function calcularResumo(cotas, cartas, lancamentos) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     normalizarNome, recalcularArea, lerPlanilha, selecionarCotas,
-    situacaoDaCota, montarPendencias, calcularResumo, formatarDataBr
+    situacaoDaCota, montarPendencias, calcularResumo, formatarDataBr,
+    contemplacaoDaCota, registroDaConfirmacao
   };
 }
