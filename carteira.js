@@ -66,6 +66,9 @@ function mostrarErro(mensagem) {
     if (/carteira_\w+/.test(mensagem) && /does not exist|not find|schema cache/i.test(mensagem)) {
         mensagem = 'As tabelas da carteira ainda não foram criadas no banco (arquivo supabase/carteira.sql).';
     }
+    if (/cartas_proprias_cota_unica/.test(mensagem)) {
+        mensagem = 'Esta cota já tem anúncio (aberto ou vendido). Nada foi publicado.';
+    }
     $('carteiraErro').textContent = mensagem;
     $('carteiraErro').style.display = mensagem ? 'block' : 'none';
 }

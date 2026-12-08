@@ -205,11 +205,12 @@ function prepararAnuncio(cota, dados, extrato, posicao) {
         avisos.unshift(`⚠️ O contrato do extrato (${dados.contrato}) é diferente do da carteira (${cota.contrato}).`);
     }
     const cartas = [...estado.cartas.values()];
-    if (cartas.some((c) => c.vendida_em && mesmaCota(c, cota))) {
-        avisos.unshift('⚠️ Existe um anúncio VENDIDO com este grupo e cota. Confira antes de publicar de novo.');
-    }
     const registroNewkey = registroDoNewkey(dados, posicao, new Date().toISOString(), cota);
     const existente = anuncioExistente(cartas, cota, idsLigados());
+    // Sem anúncio livre para ligar, qualquer outro desta cota (vendido, ou
+    // ligado a outro cadastro) impede publicar.
+    const repetida = existente ? null : cartaRepetida(cartas, extrato);
+    if (repetida) return situacaoDaBusca(avisoDeRepetida(repetida), true);
     nk.resultado = { tipo: 'anuncio', existente, registroNewkey, grupo: extrato.grupo, cota: extrato.cota, administradora: extrato.administradora };
     mostrarAvisos(avisos);
 
@@ -338,11 +339,13 @@ async function publicarCota() {
         });
         if (erro) return situacaoDaBusca(erro, true);
         // Relê os anúncios: outro aparelho ou o admin pode ter cadastrado nesse meio tempo.
-        const atuais = await banco(supabaseClient.from('cartas_proprias').select('id, grupo, cota, vendida_em'));
+        const atuais = await banco(supabaseClient.from('cartas_proprias')
+            .select('id, numero_sequencial, administradora, grupo, cota, vendida_em'));
         if (!atuais) return;
-        if (anuncioExistente(atuais, cota, idsLigados())) {
+        const repetida = cartaRepetida(atuais, registro);
+        if (repetida) {
             await carregarTudo();
-            return situacaoDaBusca('Um anúncio desta cota acabou de ser cadastrado. Busque de novo para ligar a ele.', true);
+            return situacaoDaBusca(`${avisoDeRepetida(repetida)} Feche e abra o Publicar de novo.`, true);
         }
         const criado = await banco(supabaseClient.from('cartas_proprias').insert(registro).select('id').single());
         if (!criado) return;
