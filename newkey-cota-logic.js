@@ -36,7 +36,9 @@ function lancePendente(texto) {
   return { valor: Math.round(valor * 100) / 100, vencimento: linhas.map((l) => dataDoPortal(l[1])).sort()[0] };
 }
 
-function lerDadosDoExtrato(texto) {
+function lerDadosDoExtrato(bruto) {
+  // O PDF do portal sai com espaços repetidos e no começo das linhas.
+  const texto = bruto.replace(/[ \t]+/g, ' ').replace(/^ | $/gm, '');
   const topo = /^Grupo:\s*(\d+)\s+Cota:\s*(\d+)-(\d+)\s+(.+?)\s+Contrato:\s*(\d+)/m.exec(texto);
   if (!topo) return null;
   const bem = /^Bem:\s*(.+?)\s+Valor Crédito:\s*R\$\s*([\d.,]+)/m.exec(texto);
@@ -60,11 +62,11 @@ function lerDadosDoExtrato(texto) {
     data_encerramento: dataDoPortal(achado(texto, /Data prevista para o encerramento:\s*(\d{2}\/\d{2}\/\d{4})/)),
     data_contemplacao: contemplacao,
     tipo_contemplacao: contemplacao && tipo ? (/^lance/i.test(tipo) ? 'lance' : 'sorteio') : null,
-    parcelas_pagas: inteiroDe(/Resumo Parcelas Pagas\s*Qtde Total:\s*(\d+)/),
+    parcelas_pagas: inteiroDe(/Resumo Parcelas Pagas[^\n]*\n\s*Qtde Total:\s*(\d+)/),
     parcelas_a_pagar: inteiroDe(/Resumo Parcelas a Pagar\s*Qtde Total:\s*([\d.,]+)/),
     parcelas_atraso: inteiroDe(/Qtde Total Atraso:\s*(\d+)/),
-    valor_pago_adm: valorDoExtrato(achado(
-      trecho(texto, 'Valores / Percentuais Pagos', 'Valores / Percentuais a Pagar'), /^TOTAL\s+R\$\s*([\d.,]+)/m)),
+    // Primeiro "TOTAL R$" depois do título: os "a pagar" vêm abaixo ou à direita.
+    valor_pago_adm: valorDoExtrato(achado(texto, /Valores \/ Percentuais Pagos[\s\S]*?^TOTAL R\$ ?([\d.,]+)/m)),
     lance: contemplacao ? lancePendente(texto) : null
   };
 }

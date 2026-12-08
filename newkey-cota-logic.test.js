@@ -32,6 +32,31 @@ describe('lerDadosDoExtrato', () => {
   });
 });
 
+// Formato como o PDF sai de verdade: espaços no começo e duas colunas lado a lado.
+const COLUNADO = [
+  ' Grupo:   000001   Cota:   0002-00   FULANO DE TESTE   Contrato:   11111111',
+  '  Bem:   1118TX 50% - HB20 SENSE 1.0 FLEX 12V  Valor Crédito:   R$ 43.460,00',
+  '  Dt. Contemplação:   23/04/2026   Crédito:   R$ 41.514,00',
+  ' Valores / Percentuais Pagos Valores / Percentuais a Pagar',
+  ' Fundo Comum:  R$ 38.472,48  98,5084%  Fundo Comum:  R$ 591,97  1,3621%',
+  ' TOTAL  R$ 47.331,52  114,0757% TOTAL  R$ 1.128,21  2,4243%',
+  'Resumo Parcelas a Pagar',
+  ' Qtde Total:  1,00  Qtde Furo:  0,00',
+  'Resumo Parcelas Pagas Diferença Grupo',
+  ' Qtde Total:  071  Em Atraso:  1 a 30 dias:  001  33,3333%  Quantidade de Parcelas:  7',
+  ' Qtde Total Atraso:  002  66,6667%'
+].join('\n');
+
+describe('lerDadosDoExtrato — formato em colunas do portal', () => {
+  it('lê bem, crédito, parcelas e total pago', () => {
+    expect(lerDadosDoExtrato(COLUNADO)).toMatchObject({
+      grupo: '000001', cota: '2', nome: 'FULANO DE TESTE', contrato: '11111111',
+      bem: '1118TX 50% - HB20 SENSE 1.0 FLEX 12V', valor_bem: 43460, parcelas_pagas: 71,
+      parcelas_a_pagar: 1, parcelas_atraso: 2, valor_pago_adm: 47331.52
+    });
+  });
+});
+
 describe('situacaoNoNewkey', () => {
   it('lance pendente vira lance a pagar', () => {
     expect(situacaoNoNewkey(d0091, posicao())).toBe('lance_a_pagar');
