@@ -76,3 +76,65 @@ describe('montarAnuncio', () => {
     expect(montarAnuncio({ ...campos, vencimento: '' }).erro).toContain('vencimento');
   });
 });
+
+const { sugerirAtualizacao, montarAtualizacao } = require('./carteira-publicar-logic.js');
+const { montarPendencias } = require('./carteira-logic.js');
+
+const anuncio = { id: 3, grupo: '009016', cota: '1198-00', credito: 28889.87, custo: 7427, agio: 2500, entrada: 9927,
+  prazo: 41, parcela: 725.19, vencimento: '2026-12-21' };
+const novo = { contemplada: true, credito: 28934.64, prazo: 40, parcela: 709.35, vencimento: '21/01/2027',
+  custoDaCarta: 8137.1 };
+
+describe('sugerirAtualizacao', () => {
+  it('traz os valores do extrato e mantém o ágio', () => {
+    expect(sugerirAtualizacao(anuncio, novo)).toEqual({ credito: 28934.64, prazo: 40, parcela: 709.35,
+      vencimento: '2027-01-21', custo: 8137.1, agio: 2500, aviso: '' });
+  });
+
+  it('não troca um custo muito diferente do pago no extrato, e avisa', () => {
+    const r = sugerirAtualizacao({ ...anuncio, custo: 15000 }, novo);
+    expect(r.custo).toBe(15000);
+    expect(r.aviso.includes('8.137,10')).toBe(true);
+  });
+
+  it('anúncio sem custo ou ágio continua sem', () => {
+    expect(sugerirAtualizacao({ ...anuncio, custo: null }, novo)).toMatchObject({ custo: null, agio: null, aviso: '' });
+  });
+});
+
+describe('montarAtualizacao', () => {
+  const novos = { credito: '28934.64', prazo: '40', parcela: '709.35', vencimento: '2027-01-21', custo: '8137.10',
+    agio: '2500' };
+
+  it('recalcula a entrada e não toca em reserva, tipo ou grupo', () => {
+    expect(montarAtualizacao(novos).registro).toEqual({ credito: 28934.64, prazo: 40, parcela: 709.35,
+      vencimento: '2027-01-21', custo: 8137.1, agio: 2500, entrada: 10637.1 });
+  });
+
+  it('sem custo e ágio, a entrada anunciada não muda', () => {
+    const { registro } = montarAtualizacao({ ...novos, custo: '', agio: '' });
+    ['custo', 'agio', 'entrada'].forEach((c) => expect(registro).not.toHaveProperty(c));
+  });
+
+  it('recusa campo vazio, zerado ou só um de custo e ágio', () => {
+    expect(montarAtualizacao({ ...novos, credito: '' }).erro).toBe('Confira o crédito.');
+    expect(montarAtualizacao({ ...novos, prazo: '0' }).erro).toBe('Confira o prazo.');
+    expect(montarAtualizacao({ ...novos, vencimento: '' }).erro).toBe('Informe o vencimento.');
+    expect(montarAtualizacao({ ...novos, agio: '' }).erro).toBe('Preencha custo e ágio juntos, ou deixe os dois vazios.');
+  });
+});
+
+describe('anúncio com parcela vencida', () => {
+  const aVenda = { id: 1, grupo: '009016', cota: '1198', vinculo: 'confirmada', carta_propria_id: 3,
+    ultima_sincronizacao: '2027-01-10', parcelas_a_pagar: 40, parcelas_atraso: 0 };
+
+  it('avisa quando o vencimento anunciado já passou', () => {
+    const p = montarPendencias([aVenda], new Map([[3, anuncio]]), '2027-01-10');
+    expect(p.map((x) => x.tipo)).toEqual(['anuncio']);
+  });
+
+  it('não avisa se vendida ou ainda no prazo', () => {
+    expect(montarPendencias([aVenda], new Map([[3, anuncio]]), '2026-12-01')).toHaveLength(0);
+    expect(montarPendencias([aVenda], new Map([[3, { ...anuncio, vendida_em: 'x' }]]), '2027-01-10')).toHaveLength(0);
+  });
+});

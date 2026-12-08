@@ -175,7 +175,7 @@ function formatarDataBr(iso) {
 }
 
 const PRIORIDADE = {
-  lance: 0, conferir: 3, atraso: 1, vencendo: 2, contemplacao_nova: 3, a_publicar: 4,
+  lance: 0, conferir: 3, atraso: 1, vencendo: 2, contemplacao_nova: 3, anuncio: 4, a_publicar: 4,
   ausente: 5, desatualizada: 6, a_confirmar: 7
 };
 
@@ -202,6 +202,11 @@ function montarPendencias(cotas, cartas, hojeIso) {
       incluir('lance', cota, vence || null, `Boleto do lance${valor}${prazo}`);
     }
     if (situacao === 'vendida') continue;
+    const anunciado = situacao === 'a_venda' ? cartas.get(cota.carta_propria_id)?.vencimento : null;
+    if (anunciado && anunciado < hojeIso) {
+      incluir('anuncio', cota, anunciado,
+        `Anúncio com vencimento de ${formatarDataBr(anunciado)} já passado: use Atualizar anúncio`);
+    }
     if (situacao === 'conferir') {
       incluir('conferir', cota, cota.data_contemplacao,
         `Planilha mostra contemplação em ${formatarDataBr(cota.data_contemplacao)}: confirme no Newkey`);
