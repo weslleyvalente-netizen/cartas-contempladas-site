@@ -37,6 +37,7 @@
             </div>
             <div class="carteira-importar">
                 <span id="ultimaImportacao"></span>
+                <button class="btn btn-clear" id="adicionarCotaBtn">Adicionar cota</button>
                 <button class="btn btn-primary" id="importarPlanilhaBtn">Importar Gestão de Carteira</button>
                 <input type="file" id="importarPlanilhaInput" accept=".xlsx" hidden>
             </div>
@@ -47,6 +48,49 @@
                 <button class="btn btn-primary" id="confirmarImportacaoBtn">Importar</button>
                 <button class="btn btn-clear" id="cancelarImportacaoBtn">Cancelar</button>
             </div>
+        </div>
+
+        <div class="admin-section" id="nkBox" style="display:none;">
+            <div class="admin-section-header">
+                <h2 id="nkTitulo"></h2>
+                <button class="btn btn-clear" id="nkFecharBtn">Fechar</button>
+            </div>
+            <div id="nkBusca" class="carteira-busca">
+                <div class="filter-group">
+                    <label for="nkGrupo">Grupo</label>
+                    <input type="text" inputmode="numeric" maxlength="6" id="nkGrupo">
+                </div>
+                <div class="filter-group">
+                    <label for="nkCota">Cota</label>
+                    <input type="text" inputmode="numeric" maxlength="4" id="nkCota">
+                </div>
+                <button class="btn btn-primary" id="nkBuscarBtn">Buscar no Newkey</button>
+            </div>
+            <p id="nkStatus" role="status"></p>
+            <button class="btn btn-clear" id="nkPdfBtn">Escolher o PDF do extrato</button>
+            <input type="file" id="nkPdfInput" accept="application/pdf" hidden>
+            <div id="nkAvisos"></div>
+            <div id="nkResumo" class="carteira-dados" style="display:none;"></div>
+            <form id="nkAnuncio" class="admin-form-box" style="display:none;" novalidate>
+                <div class="filter-grid">
+                    <div class="filter-group">
+                        <label for="nkTipo">Tipo</label>
+                        <select id="nkTipo">
+                            <option value="">Selecione…</option>
+                            <option value="moto">Moto</option>
+                            <option value="carro">Carro</option>
+                        </select>
+                    </div>
+                    <div class="filter-group"><label for="nkCredito">Crédito (R$)</label><input type="number" step="0.01" id="nkCredito"></div>
+                    <div class="filter-group"><label for="nkPrazo">Parcelas restantes</label><input type="number" step="1" id="nkPrazo"></div>
+                    <div class="filter-group"><label for="nkParcela">Valor da parcela (R$)</label><input type="number" step="0.01" id="nkParcela"></div>
+                    <div class="filter-group"><label for="nkVencimento">Próximo vencimento</label><input type="date" id="nkVencimento"></div>
+                    <div class="filter-group"><label for="nkCusto">Custo (R$)</label><input type="number" step="0.01" id="nkCusto"></div>
+                    <div class="filter-group"><label for="nkAgio">Ágio (R$)</label><input type="number" step="0.01" id="nkAgio"></div>
+                </div>
+                <h3>Entrada anunciada: <span id="nkEntrada">—</span></h3>
+            </form>
+            <button class="btn btn-primary" id="nkConfirmarBtn" style="display:none; margin-top:12px;"></button>
         </div>
 
         <div class="admin-section">
@@ -72,7 +116,11 @@
         <div class="admin-section" id="detalheBox" style="display:none;">
             <div class="admin-section-header">
                 <h2 id="detalheTitulo"></h2>
-                <button class="btn btn-clear" id="fecharDetalheBtn">Fechar</button>
+                <div class="carteira-acoes">
+                    <button class="btn btn-primary" id="publicarDetalheBtn">Publicar</button>
+                    <button class="btn btn-clear" id="atualizarNewkeyBtn">Atualizar pelo Newkey</button>
+                    <button class="btn btn-clear" id="fecharDetalheBtn">Fechar</button>
+                </div>
             </div>
             <div id="detalheDados" class="carteira-dados"></div>
 
@@ -186,7 +234,14 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js"></script>
+    <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js';</script>
+    <script src="pdf-extract.js"></script>
+    <script src="extrato-parser.js"></script>
     <script src="carteira-logic.js"></script>
+    <script src="newkey-cota-logic.js"></script>
+    <script src="carteira-publicar-logic.js"></script>
     <script src="carteira.js"></script>
+    <script src="carteira-newkey.js"></script>
 </body>
 </html>

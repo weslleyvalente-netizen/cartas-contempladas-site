@@ -604,3 +604,7 @@ option {
 #detalheBox h3 { margin: 18px 0 8px; }
 #titularForm textarea, #detalheForm input, #titularForm input, #lancamentoForm input { width: 100%; }
 #titularForm textarea { padding: 8px; border: 1px solid var(--color-border); border-radius: 8px; font: inherit; }
+
+.carteira-busca { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.carteira-busca .btn { flex: 0 0 auto; width: auto; }
+#nkStatus { margin: 12px 0; }

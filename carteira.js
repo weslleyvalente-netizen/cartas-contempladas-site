@@ -183,7 +183,7 @@ function desenharCotas() {
                <button class="btn btn-clear" data-vinculo="excluida" data-id="${c.id}">Não é</button>`
             : s === 'excluida'
                 ? `<button class="btn btn-clear" data-vinculo="a_confirmar" data-id="${c.id}">Rever</button>`
-                : `<button class="btn btn-clear" data-abrir="${c.id}">Abrir</button>
+                : `${s === 'a_publicar' ? `<button class="btn btn-primary" data-publicar="${c.id}">Publicar</button> ` : ''}<button class="btn btn-clear" data-abrir="${c.id}">Abrir</button>
                    <button class="btn btn-clear" data-vinculo="excluida" data-id="${c.id}">Tirar</button>`;
         const contemplacao = textoContemplacao(c);
         return `<tr>
@@ -218,6 +218,8 @@ function desenharDetalhe() {
     $('detalheBox').style.display = cota ? 'block' : 'none';
     if (!cota) return;
 
+    $('publicarDetalheBtn').style.display = situacao(cota) === 'a_publicar' ? '' : 'none';
+    $('publicarDetalheBtn').dataset.publicar = cota.id;
     $('detalheTitulo').textContent = `Cota ${cota.grupo}/${cota.cota} — ${nomeTitular(cota.titular_id)}`;
     const dados = [
         ['Situação', ROTULO_SITUACAO[situacao(cota)]], ['Contrato', cota.contrato], ['Bem', cota.bem || '—'],
