@@ -159,6 +159,16 @@ async function confirmarVendaPropria(id) {
     carregarCartasVendidas();
 }
 
+// Trava contra anúncio repetido: consulta também as vendidas. Devolve o texto do
+// motivo, ou '' quando pode gravar.
+async function motivoDeBloqueio(registro, idAtual) {
+    const { data, error } = await supabaseClient.from('cartas_proprias')
+        .select('id, numero_sequencial, administradora, grupo, cota, vendida_em');
+    if (error) return 'Não consegui conferir se a cota já foi anunciada: ' + error.message;
+    const repetida = cartaRepetida(data, registro, idAtual);
+    return repetida ? avisoDeRepetida(repetida) : '';
+}
+
 function limparEstadoImportacao() {
     document.getElementById('avisoLanceBox').innerHTML = '';
 }
@@ -202,6 +212,12 @@ document.getElementById('importarPdfInput').addEventListener('change', async (e)
 
     if (!resultado.contemplada) {
         alert('⚠️ Esta cota ainda não foi contemplada. Não é possível cadastrar como carta disponível.');
+        return;
+    }
+
+    const bloqueio = await motivoDeBloqueio(resultado, null);
+    if (bloqueio) {
+        alert('⚠️ ' + bloqueio);
         return;
     }
 
@@ -289,12 +305,23 @@ document.getElementById('cartaPropriaForm').addEventListener('submit', async (e)
         parcela: parseFloat(document.getElementById('cpParcela').value),
         vencimento: document.getElementById('cpVencimento').value
     };
+    if (!temGrupoECota(registro)) {
+        alert('Informe o grupo e a cota (só números): é o que impede anúncio repetido.');
+        return;
+    }
+    const bloqueio = await motivoDeBloqueio(registro, id || null);
+    if (bloqueio) {
+        alert('⚠️ ' + bloqueio);
+        return;
+    }
     const query = id
         ? supabaseClient.from('cartas_proprias').update(registro).eq('id', id)
         : supabaseClient.from('cartas_proprias').insert(registro);
     const { error } = await query;
     if (error) {
-        mostrarErro(adminError, 'Erro ao salvar: ' + error.message);
+        mostrarErro(adminError, /cartas_proprias_cota_unica/.test(error.message)
+            ? 'Esta cota já tem anúncio (aberto ou vendido). Nada foi salvo.'
+            : 'Erro ao salvar: ' + error.message);
         return;
     }
     document.getElementById('cartaPropriaFormBox').style.display = 'none';

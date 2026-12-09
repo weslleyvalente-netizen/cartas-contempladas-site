@@ -44,7 +44,10 @@ function abrirNewkey(modo, cota) {
     limparResultado();
     situacaoDaBusca(modo === 'adicionar' ? 'Informe o grupo e a cota.' : '');
     const nome = cota ? `${cota.grupo}/${cota.cota}` : '';
-    $('nkTitulo').textContent = { adicionar: 'Adicionar cota', atualizar: `Atualizar ${nome} pelo Newkey`, publicar: `Publicar ${nome}` }[modo];
+    $('nkTitulo').textContent = {
+        adicionar: 'Adicionar cota', atualizar: `Atualizar ${nome} pelo Newkey`, publicar: `Publicar ${nome}`,
+        anuncio: `Atualizar o anúncio de ${nome}`
+    }[modo];
     $('nkBusca').style.display = modo === 'adicionar' ? 'flex' : 'none';
     $('nkGrupo').value = cota ? cota.grupo : '';
     $('nkCota').value = cota ? cota.cota : '';
@@ -121,6 +124,7 @@ async function usarExtrato(arquivo, posicao, busca) {
 
     const cota = cotaDaTela();
     if (nk.modo === 'publicar') return prepararAnuncio(cota, dados, parsearExtrato(texto), posicao);
+    if (nk.modo === 'anuncio') return prepararAtualizacao(cota, dados, parsearExtrato(texto), posicao);
     prepararCota(cota, dados, posicao);
 }
 
@@ -148,6 +152,9 @@ function prepararCota(cota, dados, posicao) {
         avisos.push('Já existe este grupo/cota na carteira com outro número de contrato. Confira qual está valendo.');
     }
     if (dados.versao !== '00') avisos.push(`A versão da cota é ${dados.versao}: confira se ela não está cancelada.`);
+    if (existente && estado.cartas.get(existente.carta_propria_id)?.vendida_em === null) {
+        avisos.push('Isto atualiza só a carteira. Para mudar o site de vendas, use "Atualizar anúncio".');
+    }
     if (!posicao) avisos.push('PDF escolhido à mão: entrega do bem e desclassificação não são conferidas.');
     mostrarAvisos(avisos);
 
@@ -198,11 +205,12 @@ function prepararAnuncio(cota, dados, extrato, posicao) {
         avisos.unshift(`⚠️ O contrato do extrato (${dados.contrato}) é diferente do da carteira (${cota.contrato}).`);
     }
     const cartas = [...estado.cartas.values()];
-    if (cartas.some((c) => c.vendida_em && mesmaCota(c, cota))) {
-        avisos.unshift('⚠️ Existe um anúncio VENDIDO com este grupo e cota. Confira antes de publicar de novo.');
-    }
     const registroNewkey = registroDoNewkey(dados, posicao, new Date().toISOString(), cota);
     const existente = anuncioExistente(cartas, cota, idsLigados());
+    // Sem anúncio livre para ligar, qualquer outro desta cota (vendido, ou
+    // ligado a outro cadastro) impede publicar.
+    const repetida = existente ? null : cartaRepetida(cartas, extrato);
+    if (repetida) return situacaoDaBusca(avisoDeRepetida(repetida), true);
     nk.resultado = { tipo: 'anuncio', existente, registroNewkey, grupo: extrato.grupo, cota: extrato.cota, administradora: extrato.administradora };
     mostrarAvisos(avisos);
 
@@ -213,6 +221,7 @@ function prepararAnuncio(cota, dados, extrato, posicao) {
             + `crédito ${moeda(existente.credito)}). Não vou criar outro.`);
     }
     $('nkAnuncio').reset();
+    $('nkTipoGrupo').style.display = '';
     $('nkTipo').value = tipoSugerido(dados.produto);
     $('nkCredito').value = extrato.credito ?? '';
     $('nkPrazo').value = extrato.prazo ?? '';
@@ -230,7 +239,92 @@ function prepararAnuncio(cota, dados, extrato, posicao) {
 function calcularEntrada() {
     const custo = $('nkCusto').value;
     const agio = $('nkAgio').value;
-    $('nkEntrada').textContent = custo === '' || agio === '' ? '—' : moeda(Math.round((Number(custo) + Number(agio)) * 100) / 100);
+    const mantida = nk.resultado?.tipo === 'atualizacao' && custo === '' && agio === '' ? nk.resultado.carta.entrada : null;
+    $('nkEntrada').textContent = custo === '' || agio === ''
+        ? (mantida === null ? '—' : `${moeda(mantida)} (sem mudança)`)
+        : moeda(Math.round((Number(custo) + Number(agio)) * 100) / 100);
+    if (nk.resultado?.tipo === 'atualizacao') desenharAntesDepois();
+}
+
+// ---- Atualizar anúncio ----
+
+const camposDoFormulario = () => ({
+    credito: $('nkCredito').value, prazo: $('nkPrazo').value, parcela: $('nkParcela').value,
+    vencimento: $('nkVencimento').value, custo: $('nkCusto').value, agio: $('nkAgio').value
+});
+
+function desenharAntesDepois() {
+    const { carta } = nk.resultado;
+    const { registro } = montarAtualizacao(camposDoFormulario());
+    const linhas = [['Crédito', 'credito', moeda], ['Parcela', 'parcela', moeda], ['Parcelas restantes', 'prazo', String],
+        ['Vencimento', 'vencimento', data], ['Custo', 'custo', moeda], ['Entrada', 'entrada', moeda]];
+    $('nkResumo').innerHTML = linhas.map(([rotulo, campo, formatar]) => {
+        const antes = carta[campo] ?? null;
+        const depois = registro?.[campo] ?? antes;
+        const texto = (v) => v === null ? '—' : formatar(v);
+        const mudou = String(antes) !== String(depois);
+        return `<div><span>${rotulo}</span><strong>${escapar(mudou ? `${texto(antes)} → ${texto(depois)}` : texto(antes))}</strong></div>`;
+    }).join('');
+    $('nkResumo').style.display = '';
+}
+
+async function prepararAtualizacao(cota, dados, extrato, posicao) {
+    const erro = conferirExtrato(cota, extrato);
+    if (erro) return situacaoDaBusca(erro, true);
+    const busca = nk.busca;
+    // Relê o anúncio: pode ter mudado no admin desde que a tela foi aberta.
+    const carta = await banco(supabaseClient.from('cartas_proprias').select('*').eq('id', cota.carta_propria_id).maybeSingle());
+    if (busca !== nk.busca) return;
+    if (!carta || carta === true) return situacaoDaBusca('Não encontrei o anúncio desta cota.', true);
+    if (carta.vendida_em) return situacaoDaBusca('Este anúncio já está como vendido. Nada foi alterado.', true);
+    if (carta.grupo && carta.cota && !mesmaCota(carta, cota)) {
+        return situacaoDaBusca(`O anúncio ligado é de outra cota (${carta.grupo}/${carta.cota}). `
+            + 'Corrija em "Carta anunciada no site".', true);
+    }
+
+    const sugestao = sugerirAtualizacao(carta, extrato);
+    const avisos = avisosDaPublicacao(cota, extrato, posicao, dados);
+    if (sugestao.aviso) avisos.unshift(sugestao.aviso);
+    if (!titularDoNome(dados.nome, estado.titulares)) {
+        avisos.unshift(`⚠️ No Newkey a cota está em nome de "${dados.nome}", que não é um titular ativo.`);
+    }
+    if (carta.reservada_por) {
+        avisos.unshift(`⚠️ Carta reservada para ${carta.reservada_por}. A reserva continua; avise se os valores mudarem.`);
+    }
+    mostrarAvisos(avisos);
+
+    const registroNewkey = registroDoNewkey(dados, posicao, new Date().toISOString(), cota);
+    $('nkAnuncio').reset();
+    $('nkTipoGrupo').style.display = 'none';
+    $('nkCredito').value = sugestao.credito ?? '';
+    $('nkPrazo').value = sugestao.prazo ?? '';
+    $('nkParcela').value = sugestao.parcela ?? '';
+    $('nkVencimento').value = sugestao.vencimento || '';
+    $('nkCusto').value = sugestao.custo === null ? '' : sugestao.custo.toFixed(2);
+    $('nkAgio').value = sugestao.agio === null ? '' : sugestao.agio;
+    nk.resultado = { tipo: 'atualizacao', carta, registroNewkey };
+    calcularEntrada();
+    $('nkAnuncio').style.display = '';
+    $('nkConfirmarBtn').textContent = 'Atualizar anúncio';
+    $('nkConfirmarBtn').style.display = '';
+    situacaoDaBusca('Confira o antes e depois. O site só muda quando você clicar.');
+}
+
+async function atualizarAnuncio() {
+    const cota = cotaDaTela();
+    const { carta, registroNewkey } = nk.resultado;
+    const { registro, erro } = montarAtualizacao(camposDoFormulario());
+    if (erro) return situacaoDaBusca(erro, true);
+    const gravada = await banco(supabaseClient.from('cartas_proprias').update(registro)
+        .eq('id', carta.id).is('vendida_em', null).select('id'));
+    if (!gravada) return;
+    if (!gravada.length) return situacaoDaBusca('O anúncio foi vendido ou apagado nesse meio tempo. Nada foi alterado.', true);
+    const naCarteira = await banco(supabaseClient.from('carteira_cotas').update(registroNewkey).eq('id', cota.id));
+    const nome = `${cota.grupo}/${cota.cota}`;
+    fecharNewkey();
+    await carregarTudo();
+    mostrarAviso(naCarteira ? `Anúncio da cota ${nome} atualizado no site.`
+        : `Anúncio da cota ${nome} atualizado no site, mas não consegui atualizar a carteira.`);
 }
 
 async function publicarCota() {
@@ -245,11 +339,13 @@ async function publicarCota() {
         });
         if (erro) return situacaoDaBusca(erro, true);
         // Relê os anúncios: outro aparelho ou o admin pode ter cadastrado nesse meio tempo.
-        const atuais = await banco(supabaseClient.from('cartas_proprias').select('id, grupo, cota, vendida_em'));
+        const atuais = await banco(supabaseClient.from('cartas_proprias')
+            .select('id, numero_sequencial, administradora, grupo, cota, vendida_em'));
         if (!atuais) return;
-        if (anuncioExistente(atuais, cota, idsLigados())) {
+        const repetida = cartaRepetida(atuais, registro);
+        if (repetida) {
             await carregarTudo();
-            return situacaoDaBusca('Um anúncio desta cota acabou de ser cadastrado. Busque de novo para ligar a ele.', true);
+            return situacaoDaBusca(`${avisoDeRepetida(repetida)} Feche e abra o Publicar de novo.`, true);
         }
         const criado = await banco(supabaseClient.from('cartas_proprias').insert(registro).select('id').single());
         if (!criado) return;
@@ -277,7 +373,7 @@ async function confirmarNewkey() {
     $('nkConfirmarBtn').disabled = true;
     mostrarErro('');
     try {
-        await (nk.resultado.tipo === 'cota' ? salvarCota() : publicarCota());
+        await { cota: salvarCota, anuncio: publicarCota, atualizacao: atualizarAnuncio }[nk.resultado.tipo]();
     } finally {
         nk.salvando = false;
         $('nkConfirmarBtn').disabled = false;
@@ -285,8 +381,10 @@ async function confirmarNewkey() {
 }
 
 document.addEventListener('click', (evento) => {
-    const alvo = evento.target.closest('button[data-publicar]');
-    if (alvo) abrirNewkey('publicar', estado.cotas.find((c) => c.id === Number(alvo.dataset.publicar)));
+    const alvo = evento.target.closest('button[data-publicar], button[data-anuncio]');
+    if (!alvo) return;
+    const modo = alvo.dataset.publicar ? 'publicar' : 'anuncio';
+    abrirNewkey(modo, estado.cotas.find((c) => c.id === Number(alvo.dataset.publicar || alvo.dataset.anuncio)));
 });
 $('adicionarCotaBtn').addEventListener('click', () => abrirNewkey('adicionar', null));
 $('atualizarNewkeyBtn').addEventListener('click', () =>
@@ -305,5 +403,8 @@ $('nkPdfInput').addEventListener('change', (e) => {
 $('nkFecharBtn').addEventListener('click', fecharNewkey);
 $('nkConfirmarBtn').addEventListener('click', confirmarNewkey);
 $('nkAnuncio').addEventListener('submit', (e) => { e.preventDefault(); confirmarNewkey(); });
+['nkCredito', 'nkPrazo', 'nkParcela', 'nkVencimento'].forEach((id) => $(id).addEventListener('input', () => {
+    if (nk.resultado?.tipo === 'atualizacao') desenharAntesDepois();
+}));
 $('nkCusto').addEventListener('input', calcularEntrada);
 $('nkAgio').addEventListener('input', calcularEntrada);

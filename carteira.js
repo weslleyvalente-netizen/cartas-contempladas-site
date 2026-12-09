@@ -18,7 +18,7 @@ const ROTULO_CONTEMPLACAO = {
 };
 const EM_CARTEIRA = ['a_contemplar', 'lance_a_pagar', 'conferir', 'a_publicar', 'entregue', 'a_venda'];
 const ROTULO_PENDENCIA = {
-    lance: 'Pagar lance', conferir: 'Conferir', atraso: 'Atraso', vencendo: 'A vencer', contemplacao_nova: 'Contemplou', a_publicar: 'A publicar',
+    lance: 'Pagar lance', anuncio: 'Anúncio', conferir: 'Conferir', atraso: 'Atraso', vencendo: 'A vencer', contemplacao_nova: 'Contemplou', a_publicar: 'A publicar',
     ausente: 'Conferir', desatualizada: 'Desatualizado', a_confirmar: 'Confirmar', transferida: 'Transferida'
 };
 const ROTULO_LANCAMENTO = { aquisicao: 'Aquisição', parcela: 'Parcela', lance: 'Lance', outro: 'Outro', venda: 'Venda' };
@@ -69,6 +69,9 @@ function mostrarErro(mensagem) {
     if (/carteira_\w+/.test(mensagem) && /does not exist|not find|schema cache/i.test(mensagem)) {
         mensagem = 'As tabelas da carteira ainda não foram criadas no banco (arquivo supabase/carteira.sql).';
     }
+    if (/cartas_proprias_cota_unica/.test(mensagem)) {
+        mensagem = 'Esta cota já tem anúncio (aberto ou vendido). Nada foi publicado.';
+    }
     $('carteiraErro').textContent = mensagem;
     $('carteiraErro').style.display = mensagem ? 'block' : 'none';
 }
@@ -93,7 +96,7 @@ async function carregarTudo() {
     const [titulares, cotas, cartas, lancamentos, importacoes] = await Promise.all([
         banco(supabaseClient.from('carteira_titulares').select('*').order('nome')),
         banco(supabaseClient.from('carteira_cotas').select('*').order('grupo').order('cota')),
-        banco(supabaseClient.from('cartas_proprias').select('id, administradora, grupo, cota, credito, vendida_em, numero_sequencial')),
+        banco(supabaseClient.from('cartas_proprias').select('id, administradora, grupo, cota, credito, vencimento, vendida_em, numero_sequencial')),
         banco(supabaseClient.from('carteira_lancamentos').select('*').order('data')),
         banco(supabaseClient.from('carteira_sincronizacoes').select('*').order('created_at', { ascending: false }).limit(1))
     ]);
@@ -186,7 +189,7 @@ function desenharCotas() {
                <button class="btn btn-clear" data-vinculo="excluida" data-id="${c.id}">Não é</button>`
             : s === 'excluida'
                 ? `<button class="btn btn-clear" data-vinculo="a_confirmar" data-id="${c.id}">Rever</button>`
-                : `${s === 'a_publicar' ? `<button class="btn btn-primary" data-publicar="${c.id}">Publicar</button> ` : ''}<button class="btn btn-clear" data-abrir="${c.id}">Abrir</button>
+                : `${s === 'a_publicar' ? `<button class="btn btn-primary" data-publicar="${c.id}">Publicar</button> ` : ''}${s === 'a_venda' ? `<button class="btn btn-clear" data-anuncio="${c.id}">Atualizar anúncio</button> ` : ''}<button class="btn btn-clear" data-abrir="${c.id}">Abrir</button>
                    <button class="btn btn-clear" data-vinculo="excluida" data-id="${c.id}">Tirar</button>`;
         const contemplacao = textoContemplacao(c);
         return `<tr>
@@ -223,6 +226,8 @@ function desenharDetalhe() {
 
     $('publicarDetalheBtn').style.display = situacao(cota) === 'a_publicar' ? '' : 'none';
     $('publicarDetalheBtn').dataset.publicar = cota.id;
+    $('anuncioDetalheBtn').style.display = situacao(cota) === 'a_venda' ? '' : 'none';
+    $('anuncioDetalheBtn').dataset.anuncio = cota.id;
     $('detalheTitulo').textContent = `Cota ${cota.grupo}/${cota.cota} — ${nomeTitular(cota.titular_id)}`;
     const dados = [
         ['Situação', ROTULO_SITUACAO[situacao(cota)]], ['Contrato', cota.contrato], ['Bem', cota.bem || '—'],

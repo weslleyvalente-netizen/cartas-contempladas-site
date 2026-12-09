@@ -50,6 +50,56 @@ function montarAnuncio(campos) {
   };
 }
 
+// Valores novos para um anúncio já publicado, a partir do extrato. O ágio é
+// sempre o do anúncio.
+function sugerirAtualizacao(carta, extrato) {
+  const [dia, mes, ano] = String(extrato.vencimento || '').split('/');
+  const sugestao = {
+    credito: extrato.credito, prazo: extrato.prazo, parcela: extrato.parcela,
+    vencimento: ano ? `${ano}-${mes}-${dia}` : null, custo: null, agio: null, aviso: ''
+  };
+  if (carta.custo === null || carta.custo === undefined || carta.agio === null || carta.agio === undefined) {
+    return sugestao;
+  }
+  const pago = extrato.custoDaCarta;
+  sugestao.agio = Number(carta.agio);
+  sugestao.custo = Number(carta.custo);
+  if (pago === null || pago === undefined) return sugestao;
+  // Diferença de até 3 parcelas é o que se pagou desde o anúncio. Mais que isso
+  // costuma ser carta comprada de outro dono, com custo próprio.
+  if (Math.abs(pago - sugestao.custo) <= 3 * (extrato.parcela || 0)) {
+    sugestao.custo = Math.round(pago * 100) / 100;
+  } else {
+    sugestao.aviso = `⚠️ O pago à administradora no extrato é R$ ${pago.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}, `
+      + 'bem diferente do custo do anúncio. Mantive o custo do anúncio: confira.';
+  }
+  return sugestao;
+}
+
+// Só os valores que mudam com o tempo: reserva, tipo e grupo/cota ficam como estão.
+function montarAtualizacao(campos) {
+  const vazio = (v) => String(v ?? '').trim() === '';
+  const nomes = { credito: 'o crédito', prazo: 'o prazo', parcela: 'a parcela' };
+  const registro = {};
+  for (const [campo, nome] of Object.entries(nomes)) {
+    const valor = Number(campos[campo]);
+    if (vazio(campos[campo]) || !Number.isFinite(valor) || valor <= 0) return { erro: `Confira ${nome}.` };
+    registro[campo] = valor;
+  }
+  if (!campos.vencimento) return { erro: 'Informe o vencimento.' };
+  registro.vencimento = campos.vencimento;
+  if (vazio(campos.custo) && vazio(campos.agio)) return { registro };
+  if (vazio(campos.custo) || vazio(campos.agio)) return { erro: 'Preencha custo e ágio juntos, ou deixe os dois vazios.' };
+  const custo = Number(campos.custo);
+  const agio = Number(campos.agio);
+  if (!(custo > 0)) return { erro: 'Confira o custo.' };
+  if (!(agio >= 0)) return { erro: 'Confira o ágio.' };
+  return { registro: { ...registro, custo, agio, entrada: Math.round((custo + agio) * 100) / 100 } };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { tipoSugerido, conferirExtrato, avisosDaPublicacao, anuncioExistente, montarAnuncio };
+  module.exports = {
+    tipoSugerido, conferirExtrato, avisosDaPublicacao, anuncioExistente, montarAnuncio, sugerirAtualizacao,
+    montarAtualizacao
+  };
 }
