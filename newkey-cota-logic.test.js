@@ -16,7 +16,7 @@ describe('lerDadosDoExtrato', () => {
       contrato: '102043112', produto: 4, bem: '1116TX 50% - MOBI TREKKING 1.0 FLEX 5P.', valor_bem: 40315,
       data_venda: '2026-05-21', data_vencimento: '2026-08-20', data_encerramento: '2029-02-26',
       data_contemplacao: '2026-07-23', tipo_contemplacao: 'lance', parcelas_pagas: 9, parcelas_a_pagar: 25,
-      parcelas_atraso: 0, valor_pago_adm: 24265.76
+      parcelas_atraso: 0, valor_pago_adm: 18218.51
     });
     expect(d0661.lance).toBeNull();
   });

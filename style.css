@@ -600,6 +600,8 @@ option {
 .carteira-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 15px; }
 .carteira-abas { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .carteira-acoes { white-space: nowrap; }
+.carteira-conferencia { max-height: 320px; overflow-y: auto; }
+#rotinaStatus:not(:empty) { margin: -4px 0 12px; font-size: 13px; }
 .carteira-alerta { color: var(--color-red-500); font-weight: 700; }
 #detalheBox h3 { margin: 18px 0 8px; }
 #titularForm textarea, #detalheForm input, #titularForm input, #lancamentoForm input { width: 100%; }

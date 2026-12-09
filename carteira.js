@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const ROTULO_SITUACAO = {
     a_confirmar: 'A confirmar', excluida: 'Excluída', a_contemplar: 'A contemplar', a_publicar: 'Contemplada',
     entregue: 'Bem entregue', a_venda: 'À venda', vendida: 'Vendida', cancelada: 'Cancelada',
-    lance_a_pagar: 'Lance a pagar', conferir: 'Conferir no Newkey'
+    lance_a_pagar: 'Lance a pagar', conferir: 'Conferir no Newkey', transferida: 'Transferida'
 };
 const ROTULO_CONTEMPLACAO = {
     contemplada: 'Contemplada', lance_a_pagar: 'Lance a pagar', desclassificada: 'Desclassificada',
@@ -19,13 +19,15 @@ const ROTULO_CONTEMPLACAO = {
 const EM_CARTEIRA = ['a_contemplar', 'lance_a_pagar', 'conferir', 'a_publicar', 'entregue', 'a_venda'];
 const ROTULO_PENDENCIA = {
     lance: 'Pagar lance', conferir: 'Conferir', atraso: 'Atraso', vencendo: 'A vencer', contemplacao_nova: 'Contemplou', a_publicar: 'A publicar',
-    ausente: 'Conferir', desatualizada: 'Desatualizado', a_confirmar: 'Confirmar'
+    ausente: 'Conferir', desatualizada: 'Desatualizado', a_confirmar: 'Confirmar', transferida: 'Transferida'
 };
 const ROTULO_LANCAMENTO = { aquisicao: 'Aquisição', parcela: 'Parcela', lance: 'Lance', outro: 'Outro', venda: 'Venda' };
 const ROTULO_CAMPO = {
     valor_bem: 'Valor do bem', data_contemplacao: 'Contemplação', data_entrega: 'Entrega do bem',
     data_cancelamento: 'Cancelamento', parcelas_pagas: 'Parcelas pagas', parcelas_a_pagar: 'Parcelas a pagar',
-    parcelas_atraso: 'Parcelas em atraso', data_vencimento: 'Vencimento', portal_situacao: 'Confirmado no Newkey'
+    parcelas_atraso: 'Parcelas em atraso', data_vencimento: 'Vencimento', portal_situacao: 'Confirmado no Newkey',
+    portal_data: 'Contemplação no Newkey', portal_entrega: 'Entrega no Newkey', portal_parcela_valor: 'Valor da parcela',
+    portal_lance_valor: 'Boleto do lance', portal_lance_vencimento: 'Vencimento do lance', transferida_em: 'Transferida'
 };
 const ABAS = [
     ['carteira', 'Em carteira', (s) => EM_CARTEIRA.includes(s)],
@@ -36,6 +38,7 @@ const ABAS = [
     ['a_publicar', 'Contempladas a publicar', (s) => s === 'a_publicar'],
     ['a_venda', 'À venda', (s) => s === 'a_venda'],
     ['vendida', 'Vendidas', (s) => s === 'vendida'],
+    ['transferida', 'Transferidas', (s) => s === 'transferida'],
     ['cancelada', 'Canceladas', (s) => s === 'cancelada'],
     ['excluida', 'Excluídas', (s) => s === 'excluida']
 ];
@@ -226,6 +229,7 @@ function desenharDetalhe() {
         ['Valor do bem', moeda(cota.valor_bem)], ['Pago à administradora', moeda(cota.valor_pago_adm)],
         ['Parcelas pagas / restantes', `${cota.parcelas_pagas ?? '—'} / ${cota.parcelas_a_pagar ?? '—'}`],
         ['Em atraso', cota.parcelas_atraso || 0], ['Vencimento', data(cota.data_vencimento)],
+        ['Valor da parcela', moeda(cota.portal_parcela_valor)], ['Próxima assembleia', data(cota.portal_assembleia)],
         ['Contemplação', textoContemplacao(cota)], ['Conferido no Newkey', textoConfirmacao(cota)],
         ['Entrega do bem', data(cota.data_entrega || cota.portal_entrega)],
         ['Encerramento do grupo', data(cota.data_encerramento)],

@@ -156,6 +156,7 @@ function registroDaConfirmacao(cota, escolha, agoraIso) {
 function situacaoDaCota(cota, carta) {
   if (cota.vinculo !== 'confirmada') return cota.vinculo;
   if (carta && carta.vendida_em) return 'vendida';
+  if (cota.transferida_em) return 'transferida';
   if (cota.carta_propria_id) return 'a_venda';
   if (cota.data_cancelamento) return 'cancelada';
   if (cota.data_entrega || cota.portal_entrega) return 'entregue';
@@ -176,7 +177,7 @@ function formatarDataBr(iso) {
 
 const PRIORIDADE = {
   lance: 0, conferir: 3, atraso: 1, vencendo: 2, contemplacao_nova: 3, a_publicar: 4,
-  ausente: 5, desatualizada: 6, a_confirmar: 7
+  transferida: 3, ausente: 5, desatualizada: 6, a_confirmar: 7
 };
 
 function montarPendencias(cotas, cartas, hojeIso) {
@@ -191,8 +192,13 @@ function montarPendencias(cotas, cartas, hojeIso) {
     if (situacao === 'a_confirmar') { aConfirmar += 1; continue; }
     if (['excluida', 'cancelada'].includes(situacao)) continue;
 
+    if (situacao === 'transferida') {
+      incluir('transferida', cota, null, 'No Newkey a cota está em outro nome: confira se foi transferida');
+      continue;
+    }
+
     // Lance em aberto derruba a contemplação: avisa até em cota já vendida.
-    if (contemplacaoDaCota(cota) === 'lance_a_pagar') {
+    if (!cota.transferida_em && contemplacaoDaCota(cota) === 'lance_a_pagar') {
       const valor = cota.portal_lance_valor
         ? ` de R$ ${Number(cota.portal_lance_valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '';
       const vence = cota.portal_lance_vencimento;
@@ -201,7 +207,15 @@ function montarPendencias(cotas, cartas, hojeIso) {
           : ` vence em ${formatarDataBr(vence)}`;
       incluir('lance', cota, vence || null, `Boleto do lance${valor}${prazo}`);
     }
-    if (situacao === 'vendida') continue;
+    if (situacao === 'vendida') {
+      // portal_assembleia só é preenchida pela atualização automática, que só
+      // grava quando a cota ainda está no nome de um titular.
+      if (cota.portal_assembleia && !cota.transferida_em && cota.parcelas_atraso > 0) {
+        incluir('atraso', cota, cota.data_vencimento,
+          `Vendida ainda no seu nome com ${cota.parcelas_atraso} parcela(s) em atraso`);
+      }
+      continue;
+    }
     if (situacao === 'conferir') {
       incluir('conferir', cota, cota.data_contemplacao,
         `Planilha mostra contemplação em ${formatarDataBr(cota.data_contemplacao)}: confirme no Newkey`);
@@ -228,6 +242,7 @@ function montarPendencias(cotas, cartas, hojeIso) {
     if (cota.ausente_na_ultima) {
       incluir('ausente', cota, null, 'Não veio na última planilha importada: confira no portal');
     }
+    if (cota.parcelas_a_pagar === 0) continue;
     if (!cota.ultima_sincronizacao || diasEntre(cota.ultima_sincronizacao, hojeIso) > DIAS_DESATUALIZADA) {
       desatualizadas += 1;
     }
@@ -235,7 +250,7 @@ function montarPendencias(cotas, cartas, hojeIso) {
 
   if (desatualizadas) {
     incluir('desatualizada', null, null,
-      `${desatualizadas} cota(s) com dados de mais de ${DIAS_DESATUALIZADA} dias: importe a planilha atual`);
+      `${desatualizadas} cota(s) com dados de mais de ${DIAS_DESATUALIZADA} dias: use Atualizar agora ou importe a planilha`);
   }
   if (aConfirmar) {
     incluir('a_confirmar', null, null, `${aConfirmar} cota(s) aguardando você confirmar ou excluir`);
@@ -254,7 +269,7 @@ function calcularResumo(cotas, cartas, lancamentos) {
     const situacao = situacaoDaCota(cota, cartas.get(cota.carta_propria_id));
     if (situacao === 'a_confirmar') resumo.aConfirmar += 1;
     if (situacao === 'vendida') resumo.vendidas += 1;
-    if (['a_confirmar', 'excluida', 'vendida', 'cancelada'].includes(situacao)) continue;
+    if (['a_confirmar', 'excluida', 'vendida', 'cancelada', 'transferida'].includes(situacao)) continue;
     emCarteira.add(cota.id);
     resumo.confirmadas += 1;
     resumo.credito += Number(cota.valor_bem) || 0;

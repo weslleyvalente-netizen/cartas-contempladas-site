@@ -36,6 +36,19 @@ function lancePendente(texto) {
   return { valor: Math.round(valor * 100) / 100, vencimento: linhas.map((l) => dataDoPortal(l[1])).sort()[0] };
 }
 
+// "DEBITO LANCE" já pago na Conta Corrente: o lance diluído sai do crédito, então
+// não conta como dinheiro pago à administradora.
+function debitoLancePago(texto) {
+  const conta = trecho(texto, 'Conta Corrente', 'Pendência');
+  const m = /DEBITO\.?\s*LANCE[^\n]*?R\$\s*[\d.,]+\s*R\$\s*([\d.,]+)/i.exec(conta);
+  return m ? valorDoExtrato(m[1]) : 0;
+}
+
+function pagoAdministradora(texto) {
+  const total = valorDoExtrato(achado(texto, /Valores \/ Percentuais Pagos[\s\S]*?^TOTAL R\$ ?([\d.,]+)/m));
+  return total === null ? null : Math.round((total - debitoLancePago(texto)) * 100) / 100;
+}
+
 function lerDadosDoExtrato(bruto) {
   // O PDF do portal sai com espaços repetidos e no começo das linhas.
   const texto = bruto.replace(/[ \t]+/g, ' ').replace(/^ | $/gm, '');
@@ -66,7 +79,7 @@ function lerDadosDoExtrato(bruto) {
     parcelas_a_pagar: inteiroDe(/Resumo Parcelas a Pagar\s*Qtde Total:\s*([\d.,]+)/),
     parcelas_atraso: inteiroDe(/Qtde Total Atraso:\s*(\d+)/),
     // Primeiro "TOTAL R$" depois do título: os "a pagar" vêm abaixo ou à direita.
-    valor_pago_adm: valorDoExtrato(achado(texto, /Valores \/ Percentuais Pagos[\s\S]*?^TOTAL R\$ ?([\d.,]+)/m)),
+    valor_pago_adm: pagoAdministradora(texto),
     lance: contemplacao ? lancePendente(texto) : null
   };
 }
@@ -110,5 +123,5 @@ function registroDoNewkey(dados, posicao, agoraIso, cotaAtual) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { lerDadosDoExtrato, situacaoNoNewkey, titularDoNome, registroDoNewkey };
+  module.exports = { dataDoPortal, lerDadosDoExtrato, situacaoNoNewkey, titularDoNome, registroDoNewkey };
 }

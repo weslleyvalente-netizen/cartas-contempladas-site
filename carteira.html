@@ -37,10 +37,17 @@
             </div>
             <div class="carteira-importar">
                 <span id="ultimaImportacao"></span>
+                <button class="btn btn-clear" id="atualizarTudoBtn">Atualizar agora</button>
                 <button class="btn btn-clear" id="adicionarCotaBtn">Adicionar cota</button>
                 <button class="btn btn-primary" id="importarPlanilhaBtn">Importar Gestão de Carteira</button>
                 <input type="file" id="importarPlanilhaInput" accept=".xlsx" hidden>
             </div>
+        </div>
+        <p id="rotinaStatus" role="status"></p>
+        <div id="rotinaBox" class="admin-form-box" style="display:none;">
+            <p id="rotinaResumo"></p>
+            <ul id="rotinaMudancas" class="carteira-pendencias carteira-conferencia"></ul>
+            <button class="btn btn-primary" id="rotinaGravarBtn" style="margin-top:10px;">Gravar</button>
         </div>
         <div id="importacaoBox" class="admin-form-box" style="display:none;">
             <p id="importacaoResumo"></p>
@@ -241,7 +248,9 @@
     <script src="carteira-logic.js"></script>
     <script src="newkey-cota-logic.js"></script>
     <script src="carteira-publicar-logic.js"></script>
+    <script src="carteira-rotina-logic.js"></script>
     <script src="carteira.js"></script>
     <script src="carteira-newkey.js"></script>
+    <script src="carteira-rotina.js"></script>
 </body>
 </html>
