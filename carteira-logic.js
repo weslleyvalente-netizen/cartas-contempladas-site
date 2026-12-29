@@ -166,6 +166,10 @@ function situacaoDaCota(cota, carta) {
   return 'a_contemplar';
 }
 
+// Com o lance ainda por pagar também se anuncia: os valores saem ajustados do
+// extrato, como no "Importar PDF".
+const podePublicar = (situacao) => situacao === 'a_publicar' || situacao === 'lance_a_pagar';
+
 function diasEntre(deIso, ateIso) {
   return Math.round((Date.parse(ateIso.slice(0, 10)) - Date.parse(deIso.slice(0, 10))) / 86400000);
 }
@@ -291,6 +295,7 @@ function calcularResumo(cotas, cartas, lancamentos) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    podePublicar,
     normalizarNome, recalcularArea, lerPlanilha, selecionarCotas,
     situacaoDaCota, montarPendencias, calcularResumo, formatarDataBr,
     contemplacaoDaCota, registroDaConfirmacao

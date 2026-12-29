@@ -272,3 +272,15 @@ describe('contemplação confirmada no Newkey', () => {
     expect(registroDaConfirmacao(cota({}), { situacao: '' }, '2026-12-09T12:00:00Z')).toEqual({});
   });
 });
+
+describe('podePublicar', () => {
+  const { podePublicar } = require('./carteira-logic.js');
+  it('vale para contemplada, com o lance pago ou ainda a pagar', () => {
+    expect(podePublicar('a_publicar')).toBe(true);
+    expect(podePublicar('lance_a_pagar')).toBe(true);
+  });
+  it('não vale para as demais situações', () => {
+    ['a_contemplar', 'conferir', 'a_venda', 'vendida', 'transferida', 'entregue', 'cancelada', 'a_confirmar', 'excluida']
+      .forEach((s) => expect(podePublicar(s)).toBe(false));
+  });
+});
