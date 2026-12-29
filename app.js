@@ -4,24 +4,6 @@
         let cartas = [];
         let cartasSelecionadas = new Set();
         
-        // Dados mockados para fallback
-        const MOCK_DATA = [
-            [1, 55, 5, 'R$ 20.000,00', 'R$ 12.000,00', 33, 'R$ 1.000,00', 5, 12, '', '12/10/2025', 'YAMAHA'],
-            [2, 8086, 101, 'R$ 18.500,00', 'R$ 4.500,00', 35, 'R$ 539,00', 155, 12, '', '12/10/2025', 'YAMAHA'],
-            [4, 8040, 415, 'R$ 21.663,00', 'R$ 5.999,00', 21, 'R$ 1.105,97', 415, 20, '', '20/10/2025', 'YAMAHA'],
-            [6, 8082, 883, 'R$ 20.131,15', 'R$ 5.913,40', 35, 'R$ 542,18', 883, 20, '', '20/10/2025', 'YAMAHA'],
-            [7, 8082, 498, 'R$ 19.800,00', 'R$ 4.800,00', 35, 'R$ 542,18', 498, 20, '', '20/10/2025', 'YAMAHA'],
-            [8, 8087, 873, 'R$ 20.113,55', 'R$ 7.334,90', 34, 'R$ 534,31', 873, 7, '', '07/11/2025', 'PRÉ-CONTEMPLADA'],
-            [9, 8090, 234, 'R$ 23.663,00', 'R$ 6.500,00', 21, 'R$ 1.105,97', 234, 12, '', '12/10/2025', 'YAMAHA'],
-            [10, 8091, 567, 'R$ 25.000,00', 'R$ 8.000,00', 30, 'R$ 850,00', 567, 15, '', '15/10/2025', 'YAMAHA'],
-            [11, 8092, 890, 'R$ 22.500,00', 'R$ 5.500,00', 28, 'R$ 780,00', 890, 18, '', '18/10/2025', 'PRÉ-CONTEMPLADA'],
-            [12, 8093, 123, 'R$ 19.500,00', 'R$ 4.200,00', 32, 'R$ 620,00', 123, 22, '', '22/10/2025', 'YAMAHA'],
-            [13, 8094, 456, 'R$ 28.000,00', 'R$ 9.500,00', 40, 'R$ 720,00', 456, 25, '', '25/10/2025', 'YAMAHA'],
-            [14, 8095, 789, 'R$ 21.000,00', 'R$ 5.000,00', 25, 'R$ 890,00', 789, 28, '', '28/10/2025', 'PRÉ-CONTEMPLADA'],
-            [15, 8096, 321, 'R$ 24.500,00', 'R$ 7.800,00', 36, 'R$ 680,00', 321, 5, '', '05/11/2025', 'YAMAHA'],
-            [16, 8097, 654, 'R$ 26.800,00', 'R$ 6.200,00', 33, 'R$ 810,00', 654, 8, '', '08/11/2025', 'YAMAHA'],
-        ];
-        
         const clientePublico = criarClientePublico(window.supabase, SUPABASE_URL, SUPABASE_ANON_KEY);
 
         // Buscar cartas
@@ -48,47 +30,27 @@
                     agioPadraoGlobal
                 });
 
+                falhouAoCarregar = false;
                 document.getElementById('statusCount').textContent = `${cartas.length} cotas disponíveis`;
                 renderizarCartas();
             } catch (error) {
                 console.error('Erro ao carregar:', error);
-                processarDados(MOCK_DATA);
+                mostrarFalhaAoCarregar();
             }
         }
-        
-        function processarDados(rows) {
-            cartas = rows.map(row => {
-                // Coluna J (índice 9) é o Comprador
-                const comprador = row[9] || '';
-                if (comprador.trim()) return null; // Carta vendida
-                
-                const credito = parseMoeda(row[3]);
-                const entrada = parseMoeda(row[4]);
-                const entrada_baixa = credito > 0 && (entrada / credito) < 0.3;
-                
-                return {
-                    id: parseInt(row[0]),
-                    numero: parseInt(row[0]),
-                    origem: 'propria',
-                    credito,
-                    entrada,
-                    prazo: parseInt(row[5]),
-                    parcela: parseMoeda(row[6]),
-                    vencimento: parseInt(row[8]),
-                    administradora: row[11] || 'N/A',
-                    entrada_baixa
-                };
-            }).filter(c => c !== null);
-            
-            document.getElementById('statusCount').textContent = `${cartas.length} cotas disponíveis`;
+
+        // Sem o banco não há o que mostrar: carta desatualizada pode já estar vendida.
+        let falhouAoCarregar = false;
+
+        function mostrarFalhaAoCarregar() {
+            falhouAoCarregar = true;
+            cartas = [];
+            cartasSelecionadas.clear();
+            atualizarPainelSelecao();
+            document.getElementById('statusCount').textContent = 'Cartas indisponíveis no momento';
             renderizarCartas();
         }
-        
-        function parseMoeda(valor) {
-            if (!valor) return 0;
-            return parseFloat(valor.replace('R$', '').replace(/\./g, '').replace(',', '.').trim());
-        }
-        
+
         function formatarMoeda(valor) {
             return new Intl.NumberFormat('pt-BR', {
                 style: 'currency',
@@ -108,6 +70,11 @@
         
         function renderizarCartas() {
             const container = document.getElementById('cardsContainer');
+            if (falhouAoCarregar) {
+                container.innerHTML = '<div class="loading">Não foi possível carregar as cartas. '
+                    + '<button class="btn btn-primary" onclick="carregarCartas()">Tentar de novo</button></div>';
+                return;
+            }
             const filtros = obterFiltros();
             
             const cartasFiltradas = cartas.filter(carta => {
