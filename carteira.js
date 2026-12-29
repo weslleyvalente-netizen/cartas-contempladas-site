@@ -106,7 +106,16 @@ async function carregarTudo() {
     estado.cartas = new Map(cartas.map((c) => [c.id, c]));
     estado.lancamentos = lancamentos;
     estado.ultimaImportacao = importacoes[0] || null;
+    await ligarAnuncios();
     desenhar();
+}
+
+async function ligarAnuncios() {
+    for (const { cotaId, cartaId } of ligacoesAutomaticas(estado.cotas, [...estado.cartas.values()])) {
+        const ligada = await banco(supabaseClient.from('carteira_cotas')
+            .update({ carta_propria_id: cartaId }).eq('id', cotaId));
+        if (ligada) estado.cotas.find((c) => c.id === cotaId).carta_propria_id = cartaId;
+    }
 }
 
 // Texto da coluna Contemplação: o que o Newkey confirmou, ou a data da planilha.

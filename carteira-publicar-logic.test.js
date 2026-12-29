@@ -138,3 +138,33 @@ describe('anúncio com parcela vencida', () => {
     expect(montarPendencias([aVenda], new Map([[3, { ...anuncio, vendida_em: 'x' }]]), '2027-01-10')).toHaveLength(0);
   });
 });
+
+describe('ligacoesAutomaticas', () => {
+  const { ligacoesAutomaticas } = require('./carteira-publicar-logic.js');
+  const cota = (x) => ({ id: 1, grupo: '009034', cota: '49', vinculo: 'confirmada', carta_propria_id: null, ...x });
+  const carta = (x) => ({ id: 127, administradora: 'YAMAHA', grupo: '009034', cota: '0049-00', vendida_em: null, ...x });
+
+  it('liga o anúncio aberto do mesmo grupo e cota', () => {
+    expect(ligacoesAutomaticas([cota()], [carta()])).toEqual([{ cotaId: 1, cartaId: 127 }]);
+  });
+
+  it('não liga anúncio vendido, de outra cota ou de outra administradora', () => {
+    expect(ligacoesAutomaticas([cota()], [carta({ vendida_em: '2026-10-01' })])).toEqual([]);
+    expect(ligacoesAutomaticas([cota()], [carta({ cota: '0021-00' })])).toEqual([]);
+    expect(ligacoesAutomaticas([cota()], [carta({ administradora: 'ELO' })])).toEqual([]);
+  });
+
+  it('não mexe em cota já ligada, não confirmada ou transferida', () => {
+    expect(ligacoesAutomaticas([cota({ carta_propria_id: 5 })], [carta()])).toEqual([]);
+    expect(ligacoesAutomaticas([cota({ vinculo: 'a_confirmar' })], [carta()])).toEqual([]);
+    expect(ligacoesAutomaticas([cota({ transferida_em: '2026-12-01' })], [carta()])).toEqual([]);
+  });
+
+  it('não escolhe quando há dois cadastros da mesma cota na carteira', () => {
+    expect(ligacoesAutomaticas([cota(), cota({ id: 2 })], [carta()])).toEqual([]);
+  });
+
+  it('não usa anúncio que já está ligado a outro cadastro', () => {
+    expect(ligacoesAutomaticas([cota(), cota({ id: 2, cota: '50', carta_propria_id: 127 })], [carta()])).toEqual([]);
+  });
+});

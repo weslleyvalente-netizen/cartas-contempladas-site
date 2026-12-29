@@ -30,6 +30,20 @@ function anuncioExistente(cartas, cota, idsLigados) {
   return cartas.find((c) => !c.vendida_em && !idsLigados.has(c.id) && mesmaCota(c, cota)) || null;
 }
 
+// Anúncio aberto criado fora da carteira (Importar PDF, cadastro manual) é
+// ligado à cota de mesmo grupo e cota, se não houver dúvida de qual é.
+function ligacoesAutomaticas(cotas, cartas) {
+  const ligadas = new Set(cotas.map((c) => c.carta_propria_id).filter(Boolean));
+  const livres = cartas.filter((c) => !c.vendida_em && !ligadas.has(c.id)
+    && String(c.administradora || '').trim().toUpperCase() === 'YAMAHA');
+  const confirmadas = cotas.filter((c) => c.vinculo === 'confirmada' && !c.transferida_em);
+  return confirmadas.filter((c) => !c.carta_propria_id).flatMap((cota) => {
+    const carta = livres.find((c) => mesmaCota(c, cota));
+    const unica = confirmadas.filter((c) => mesmaCota(c, cota)).length === 1;
+    return carta && unica ? [{ cotaId: cota.id, cartaId: carta.id }] : [];
+  });
+}
+
 function montarAnuncio(campos) {
   const numero = (v) => String(v ?? '').trim() === '' ? NaN : Number(v);
   if (!['moto', 'carro'].includes(campos.tipo)) return { erro: 'Escolha moto ou carro.' };
@@ -100,6 +114,6 @@ function montarAtualizacao(campos) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     tipoSugerido, conferirExtrato, avisosDaPublicacao, anuncioExistente, montarAnuncio, sugerirAtualizacao,
-    montarAtualizacao
+    montarAtualizacao, ligacoesAutomaticas
   };
 }
