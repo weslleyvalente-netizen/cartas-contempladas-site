@@ -360,6 +360,7 @@ async function carregarCartasParceiros() {
             <td><button class="btn btn-clear" onclick="confirmarVendaParceiro(${c.id})">✅</button></td>
         </tr>
     `).join('');
+    desenharAlternarParceiros();
 }
 
 async function salvarAgioCarta(id, valor) {
@@ -545,24 +546,59 @@ document.getElementById('confirmarImportacaoParceiroBtn').addEventListener('clic
 
 // ---- Cartas Vendidas ----
 
+const vendas = { todas: [], mes: null, origem: '' };
+
 async function carregarCartasVendidas() {
-    const [propriasRes, parceirosRes, parceirosListRes] = await Promise.all([
+    const [propriasRes, parceirosRes, parceirosListRes, configRes] = await Promise.all([
         supabaseClient.from('cartas_proprias').select('*').not('vendida_em', 'is', null),
         supabaseClient.from('cartas_parceiros').select('*').not('vendida_em', 'is', null),
-        supabaseClient.from('parceiros').select('*')
+        supabaseClient.from('parceiros').select('*'),
+        supabaseClient.from('configuracoes').select('valor').eq('chave', 'agio_padrao').maybeSingle()
     ]);
-    if (propriasRes.error || parceirosRes.error || parceirosListRes.error) {
-        const err = propriasRes.error || parceirosRes.error || parceirosListRes.error;
+    const err = propriasRes.error || parceirosRes.error || parceirosListRes.error || configRes.error;
+    if (err) {
         mostrarErro(adminError, 'Erro ao carregar cartas vendidas: ' + err.message);
         return;
     }
-    const vendidas = mesclarVendidas({
+    vendas.todas = mesclarVendidas({
         cartasProprias: propriasRes.data,
         cartasParceiros: parceirosRes.data,
-        parceiros: parceirosListRes.data
+        parceiros: parceirosListRes.data,
+        agioPadraoGlobal: Number(configRes.data?.valor) || 0
     });
-    const tbody = document.querySelector('#cartasVendidasTable tbody');
-    tbody.innerHTML = vendidas.map((v) => `
+    montarFiltrosDeVendidas();
+    desenharVendidas();
+}
+
+function montarFiltrosDeVendidas() {
+    const atual = mesDaVenda(new Date().toISOString());
+    if (vendas.mes === null) vendas.mes = atual;
+    const meses = [...new Set([atual, ...vendas.todas.map((v) => mesDaVenda(v.vendidaEm))])].sort().reverse();
+    const nomeDoMes = (m) => {
+        const [ano, mes] = m.split('-').map(Number);
+        return new Date(ano, mes - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    };
+    const origens = [...new Set(vendas.todas.map((v) => v.origem))].sort();
+    if (!origens.includes(vendas.origem)) vendas.origem = '';
+    document.getElementById('vendidasMes').innerHTML = '<option value="">Todos</option>'
+        + meses.map((m) => `<option value="${m}">${nomeDoMes(m)}</option>`).join('');
+    document.getElementById('vendidasMes').value = vendas.mes;
+    document.getElementById('vendidasOrigem').innerHTML = '<option value="">Todas</option>'
+        + origens.map((o) => `<option value="${escaparHtml(o)}">${o === 'propria' ? 'Próprias' : escaparHtml(o)}</option>`).join('');
+    document.getElementById('vendidasOrigem').value = vendas.origem;
+}
+
+function desenharVendidas() {
+    const visiveis = filtrarVendidas(vendas.todas, vendas);
+    const r = resumirVendidas(visiveis);
+    const itens = [['Vendidas', r.quantidade], ['Crédito', formatarMoedaAdmin(r.credito)],
+        ['Entradas', formatarMoedaAdmin(r.entradas)], ['Custo', formatarMoedaAdmin(r.custo)],
+        ['Lucro', formatarMoedaAdmin(r.lucro)]];
+    document.getElementById('vendidasResumo').innerHTML = itens
+        .map(([rotulo, v]) => `<div><span>${rotulo}</span><strong>${v}</strong></div>`).join('')
+        + (r.semCusto ? `<p>${r.semCusto} venda(s) sem custo cadastrado: ficam fora do custo e do lucro.</p>` : '');
+    const moedaOuTraco = (v) => v === null ? '—' : formatarMoedaAdmin(v);
+    document.querySelector('#cartasVendidasTable tbody').innerHTML = visiveis.length ? visiveis.map((v) => `
         <tr>
             <td>${formatarNumeroCarta(v.numero)}</td>
             <td>${v.origem === 'propria' ? 'Própria' : escaparHtml(v.origem)}</td>
@@ -571,14 +607,46 @@ async function carregarCartasVendidas() {
             <td>${v.tipo}</td>
             <td>${formatarMoedaAdmin(v.credito)}</td>
             <td>${formatarMoedaAdmin(v.entrada)}</td>
+            <td>${moedaOuTraco(v.custo)}</td>
+            <td>${moedaOuTraco(v.lucro)}</td>
             <td>${v.prazo}x ${formatarMoedaAdmin(v.parcela)}</td>
             <td>${escaparHtml(v.vencimento)}</td>
             <td>${v.compradoPor ? escaparHtml(v.compradoPor) : ''}</td>
             <td>${new Date(v.vendidaEm).toLocaleDateString('pt-BR')}</td>
             <td><button class="btn btn-clear" onclick="desfazerVenda(${v.dbId}, '${v.tabela}')">↩️ Desfazer</button></td>
         </tr>
-    `).join('');
+    `).join('') : '<tr><td colspan="14">Nenhuma venda neste filtro.</td></tr>';
 }
+
+document.getElementById('vendidasMes').addEventListener('change', (e) => { vendas.mes = e.target.value; desenharVendidas(); });
+document.getElementById('vendidasOrigem').addEventListener('change', (e) => { vendas.origem = e.target.value; desenharVendidas(); });
+document.getElementById('exportarVendidasBtn').addEventListener('click', () => {
+    // BOM para o Excel reconhecer os acentos.
+    const arquivo = new Blob(['\ufeff' + gerarCsvVendidas(filtrarVendidas(vendas.todas, vendas))], { type: 'text/csv;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(arquivo);
+    link.download = `vendidas-${vendas.mes || 'todas'}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+});
+
+// ---- Lista de parceiros recolhida ----
+
+const CHAVE_PARCEIROS = 'adminMostrarParceiros';
+
+function desenharAlternarParceiros() {
+    const aberta = localStorage.getItem(CHAVE_PARCEIROS) === 'sim';
+    const total = document.querySelectorAll('#cartasParceirosTable tbody tr').length;
+    document.getElementById('cartasParceirosWrap').style.display = aberta ? '' : 'none';
+    const botao = document.getElementById('alternarParceirosBtn');
+    botao.textContent = `${aberta ? 'Ocultar' : 'Mostrar'} cartas de parceiros (${total})`;
+    botao.setAttribute('aria-expanded', String(aberta));
+}
+
+document.getElementById('alternarParceirosBtn').addEventListener('click', () => {
+    localStorage.setItem(CHAVE_PARCEIROS, localStorage.getItem(CHAVE_PARCEIROS) === 'sim' ? 'nao' : 'sim');
+    desenharAlternarParceiros();
+});
 
 async function desfazerVenda(dbId, tabela) {
     if (!confirm('Desfazer esta venda? A carta volta a ficar disponível.')) return;

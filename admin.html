@@ -118,6 +118,7 @@
         <div class="admin-section">
             <div class="admin-section-header">
                 <h2>Cartas de Parceiros</h2>
+                <button class="btn btn-clear" id="alternarParceirosBtn" aria-controls="cartasParceirosWrap">Mostrar cartas de parceiros</button>
                 <button class="btn btn-clear" id="importarPdfParceiroBtn">📄 Importar PDF</button>
             </div>
             <div id="importarPdfParceiroBox" style="display:none;" class="admin-form-box">
@@ -143,7 +144,7 @@
                     <button class="btn btn-clear" id="cancelarImportacaoParceiroBtn">Cancelar</button>
                 </div>
             </div>
-            <div class="admin-table-wrap">
+            <div class="admin-table-wrap" id="cartasParceirosWrap" style="display:none;">
                 <table class="admin-table" id="cartasParceirosTable">
                     <thead>
                         <tr><th>#ID</th><th>Parceiro</th><th>Código</th><th>Crédito</th><th>Entrada</th><th>Parcelas</th><th>Venc.</th><th>Ágio (R$)</th><th>Reservada por</th><th></th></tr>
@@ -155,10 +156,16 @@
 
         <div class="admin-section">
             <h2>Cartas Vendidas</h2>
+            <div class="vendidas-filtros">
+                <div class="filter-group"><label for="vendidasMes">Mês da venda</label><select id="vendidasMes"></select></div>
+                <div class="filter-group"><label for="vendidasOrigem">Origem</label><select id="vendidasOrigem"></select></div>
+                <button class="btn btn-clear" id="exportarVendidasBtn">⬇️ Exportar planilha</button>
+            </div>
+            <div class="vendidas-resumo" id="vendidasResumo"></div>
             <div class="admin-table-wrap">
                 <table class="admin-table" id="cartasVendidasTable">
                     <thead>
-                        <tr><th>#ID</th><th>Origem</th><th>Administradora</th><th>Identificação</th><th>Tipo</th><th>Crédito</th><th>Entrada</th><th>Parcelas</th><th>Venc.</th><th>Comprador</th><th>Vendida em</th><th></th></tr>
+                        <tr><th>#ID</th><th>Origem</th><th>Administradora</th><th>Identificação</th><th>Tipo</th><th>Crédito</th><th>Entrada</th><th>Custo</th><th>Lucro</th><th>Parcelas</th><th>Venc.</th><th>Comprador</th><th>Vendida em</th><th></th></tr>
                     </thead>
                     <tbody></tbody>
                 </table>

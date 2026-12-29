@@ -58,7 +58,9 @@ function mesclarCartas({ cartasParceiros, parceiros, cartasProprias, agioPadraoG
   return [...doProprias, ...doParceiros];
 }
 
-function mesclarVendidas({ cartasProprias, cartasParceiros, parceiros }) {
+const emCentavos = (n) => Math.round(n * 100) / 100;
+
+function mesclarVendidas({ cartasProprias, cartasParceiros, parceiros, agioPadraoGlobal = 0 }) {
   const parceirosPorId = new Map(parceiros.map((p) => [p.id, p]));
 
   const doProprias = cartasProprias
@@ -73,6 +75,8 @@ function mesclarVendidas({ cartasProprias, cartasParceiros, parceiros }) {
       tipo: c.tipo,
       credito: c.credito,
       entrada: c.entrada,
+      custo: c.custo ?? null,
+      lucro: c.custo === null || c.custo === undefined ? null : emCentavos(c.entrada - c.custo),
       prazo: c.prazo,
       parcela: c.parcela,
       vencimento: formatarDataISOParaBR(c.vencimento),
@@ -84,6 +88,8 @@ function mesclarVendidas({ cartasProprias, cartasParceiros, parceiros }) {
     .filter((c) => c.vendida_em)
     .map((c) => {
       const parceiro = parceirosPorId.get(c.parceiro_id);
+      // O cliente paga a entrada do parceiro mais o nosso ágio.
+      const agio = Number(resolverAgio(c, parceiro, agioPadraoGlobal)) || 0;
       return {
         numero: c.numero_sequencial,
         dbId: c.id,
@@ -93,7 +99,9 @@ function mesclarVendidas({ cartasProprias, cartasParceiros, parceiros }) {
         identificacao: c.codigo,
         tipo: c.tipo,
         credito: c.credito,
-        entrada: c.entrada,
+        entrada: emCentavos(c.entrada + agio),
+        custo: c.entrada,
+        lucro: agio,
         prazo: c.prazo,
         parcela: c.parcela,
         vencimento: c.vencimento,
@@ -105,6 +113,47 @@ function mesclarVendidas({ cartasProprias, cartasParceiros, parceiros }) {
   return [...doProprias, ...doParceiros].sort((a, b) => new Date(b.vendidaEm) - new Date(a.vendidaEm));
 }
 
+function mesDaVenda(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// mes "AAAA-MM" e origem ('propria' ou nome do parceiro); vazio não filtra.
+function filtrarVendidas(vendidas, { mes, origem }) {
+  return vendidas.filter((v) => (!mes || mesDaVenda(v.vendidaEm) === mes) && (!origem || v.origem === origem));
+}
+
+function resumirVendidas(vendidas) {
+  const soma = (campo) => emCentavos(vendidas.reduce((total, v) => total + (Number(v[campo]) || 0), 0));
+  return {
+    quantidade: vendidas.length,
+    credito: soma('credito'),
+    entradas: soma('entrada'),
+    custo: soma('custo'),
+    lucro: soma('lucro'),
+    semCusto: vendidas.filter((v) => v.custo === null).length
+  };
+}
+
+// CSV para o Excel em português. Texto que começa como fórmula ganha apóstrofo.
+function gerarCsvVendidas(vendidas) {
+  const texto = (v) => {
+    let t = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+    return /[;"\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const valor = (v) => v === null || v === undefined ? '' : Number(v).toFixed(2).replace('.', ',');
+  const linhas = vendidas.map((v) => [
+    new Date(v.vendidaEm).toLocaleDateString('pt-BR'), v.numero ?? '', texto(v.origem === 'propria' ? 'Própria' : v.origem),
+    texto(v.administradora), texto(v.identificacao), texto(v.tipo), valor(v.credito), valor(v.entrada),
+    valor(v.custo), valor(v.lucro), v.prazo, valor(v.parcela), texto(v.compradoPor)
+  ].join(';'));
+  const cabecalho = ['Vendida em', 'Número', 'Origem', 'Administradora', 'Identificação', 'Tipo', 'Crédito', 'Entrada',
+    'Custo', 'Lucro', 'Prazo', 'Parcela', 'Comprador'].join(';');
+  return [cabecalho, ...linhas].join('\r\n');
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { resolverAgio, formatarDataISOParaBR, mesclarCartas, mesclarVendidas, ID_OFFSET_PROPRIAS };
+  module.exports = { resolverAgio, formatarDataISOParaBR, mesclarCartas, mesclarVendidas, ID_OFFSET_PROPRIAS,
+    mesDaVenda, filtrarVendidas, resumirVendidas, gerarCsvVendidas };
 }

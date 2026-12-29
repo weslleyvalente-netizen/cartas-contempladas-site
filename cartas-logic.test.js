@@ -179,3 +179,51 @@ describe('mesclarVendidas', () => {
     expect(resultado[1].dbId).toBe(1);
   });
 });
+
+describe('contabilidade das vendidas', () => {
+  const { mesDaVenda, filtrarVendidas, resumirVendidas, gerarCsvVendidas } = require('./cartas-logic.js');
+  const parceiros = [{ id: 1, nome: 'Marinho', agio_padrao: 1000 }];
+  const propria = (x) => ({ id: 1, numero_sequencial: 1001, grupo: '009034', cota: '0049-00', tipo: 'carro',
+    credito: 38000, custo: 16000, entrada: 17500, prazo: 46, parcela: 658.33, vencimento: '2027-01-12',
+    administradora: 'YAMAHA', reservada_por: 'Ana', vendida_em: '2026-12-10T15:00:00.000Z', ...x });
+  const parceira = { id: 2, numero_sequencial: 200, parceiro_id: 1, codigo: 'C9', tipo: 'moto', credito: 18000,
+    entrada: 7000, agio: null, prazo: 27, parcela: 600, vencimento: '12/09/2026', administradora: 'YAMAHA',
+    reservada_por: null, vendida_em: '2026-11-20T15:00:00.000Z' };
+  const todas = () => mesclarVendidas({ cartasProprias: [propria()], cartasParceiros: [parceira], parceiros,
+    agioPadraoGlobal: 500 });
+
+  it('própria: lucro é entrada menos custo', () => {
+    expect(todas()[0]).toMatchObject({ entrada: 17500, custo: 16000, lucro: 1500 });
+  });
+
+  it('parceiro: entrada do cliente soma o ágio, e o ágio é o lucro', () => {
+    expect(todas()[1]).toMatchObject({ entrada: 8000, custo: 7000, lucro: 1000, origem: 'Marinho' });
+  });
+
+  it('própria sem custo fica sem lucro e fora da soma', () => {
+    const lista = mesclarVendidas({ cartasProprias: [propria(), propria({ id: 3, custo: null })],
+      cartasParceiros: [], parceiros, agioPadraoGlobal: 0 });
+    expect(resumirVendidas(lista)).toEqual({ quantidade: 2, credito: 76000, entradas: 35000, custo: 16000,
+      lucro: 1500, semCusto: 1 });
+  });
+
+  it('o mês é o do dia em que foi marcada como vendida, no horário local', () => {
+    expect(mesDaVenda(new Date(2026, 11, 31, 23, 0).toISOString())).toBe('2026-12');
+  });
+
+  it('filtra por mês e por origem', () => {
+    expect(filtrarVendidas(todas(), { mes: '2026-12', origem: '' })).toHaveLength(1);
+    expect(filtrarVendidas(todas(), { mes: '', origem: '' })).toHaveLength(2);
+    expect(filtrarVendidas(todas(), { mes: '', origem: 'Marinho' })[0].numero).toBe(200);
+    expect(filtrarVendidas(todas(), { mes: '2026-12', origem: 'Marinho' })).toHaveLength(0);
+  });
+
+  it('planilha com ponto e vírgula, vírgula decimal e sem fórmula vinda de texto', () => {
+    const csv = gerarCsvVendidas(mesclarVendidas({ cartasProprias: [propria({ reservada_por: '=1+1; "x"' })],
+      cartasParceiros: [], parceiros, agioPadraoGlobal: 0 }));
+    const [cabecalho, linha] = csv.split('\r\n');
+    expect(cabecalho).toContain('Vendida em;Número;Origem');
+    expect(linha).toContain('17500,00;16000,00;1500,00');
+    expect(linha).toContain(`"'=1+1; ""x"""`);
+  });
+});

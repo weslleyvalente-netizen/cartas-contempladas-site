@@ -610,3 +610,9 @@ option {
 .carteira-busca { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
 .carteira-busca .btn { flex: 0 0 auto; width: auto; }
 #nkStatus { margin: 12px 0; }
+
+.vendidas-filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 12px; }
+.vendidas-resumo { display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 12px; }
+.vendidas-resumo span { display: block; font-size: 12px; opacity: .7; }
+.vendidas-resumo strong { font-size: 18px; }
+.vendidas-resumo p { flex-basis: 100%; margin: 0; font-size: 13px; }
