@@ -113,6 +113,14 @@ function mesclarVendidas({ cartasProprias, cartasParceiros, parceiros, agioPadra
   return [...doProprias, ...doParceiros].sort((a, b) => new Date(b.vendidaEm) - new Date(a.vendidaEm));
 }
 
+// O site do cliente consulta sempre como visitante. Com o login do admin, o
+// banco devolveria também as cartas vendidas e reservadas.
+function criarClientePublico(biblioteca, url, chave) {
+  return biblioteca.createClient(url, chave, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'site-publico' }
+  });
+}
+
 function mesDaVenda(iso) {
   const d = new Date(iso);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -155,5 +163,5 @@ function gerarCsvVendidas(vendidas) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { resolverAgio, formatarDataISOParaBR, mesclarCartas, mesclarVendidas, ID_OFFSET_PROPRIAS,
-    mesDaVenda, filtrarVendidas, resumirVendidas, gerarCsvVendidas };
+    mesDaVenda, filtrarVendidas, resumirVendidas, gerarCsvVendidas, criarClientePublico };
 }

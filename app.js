@@ -22,14 +22,16 @@
             [16, 8097, 654, 'R$ 26.800,00', 'R$ 6.200,00', 33, 'R$ 810,00', 654, 8, '', '08/11/2025', 'YAMAHA'],
         ];
         
+        const clientePublico = criarClientePublico(window.supabase, SUPABASE_URL, SUPABASE_ANON_KEY);
+
         // Buscar cartas
         async function carregarCartas() {
             try {
                 const [parceirosRes, cartasParceirosRes, cartasPropriasRes, configRes] = await Promise.all([
-                    supabaseClient.from('parceiros').select('*'),
-                    supabaseClient.from('cartas_parceiros').select('id, parceiro_id, administradora, credito, entrada, agio, prazo, parcela, vencimento, numero_sequencial'),
-                    supabaseClient.from('cartas_proprias').select('id, administradora, credito, entrada, prazo, parcela, vencimento, numero_sequencial'),
-                    supabaseClient.from('configuracoes').select('*').eq('chave', 'agio_padrao').maybeSingle()
+                    clientePublico.from('parceiros').select('*'),
+                    clientePublico.from('cartas_parceiros').select('id, parceiro_id, administradora, credito, entrada, agio, prazo, parcela, vencimento, numero_sequencial'),
+                    clientePublico.from('cartas_proprias').select('id, administradora, credito, entrada, prazo, parcela, vencimento, numero_sequencial'),
+                    clientePublico.from('configuracoes').select('*').eq('chave', 'agio_padrao').maybeSingle()
                 ]);
 
                 if (parceirosRes.error) throw parceirosRes.error;

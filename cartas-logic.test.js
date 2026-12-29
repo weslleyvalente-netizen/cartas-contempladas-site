@@ -227,3 +227,14 @@ describe('contabilidade das vendidas', () => {
     expect(linha).toContain(`"'=1+1; ""x"""`);
   });
 });
+
+describe('criarClientePublico', () => {
+  const { criarClientePublico } = require('./cartas-logic.js');
+  it('nunca usa o login do admin guardado no navegador', () => {
+    const chamadas = [];
+    criarClientePublico({ createClient: (...args) => { chamadas.push(args); return 'cliente'; } }, 'url', 'chave');
+    expect(chamadas[0].slice(0, 2)).toEqual(['url', 'chave']);
+    expect(chamadas[0][2].auth).toEqual({ persistSession: false, autoRefreshToken: false,
+      detectSessionInUrl: false, storageKey: 'site-publico' });
+  });
+});

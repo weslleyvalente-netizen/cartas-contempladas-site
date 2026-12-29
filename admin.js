@@ -546,7 +546,8 @@ document.getElementById('confirmarImportacaoParceiroBtn').addEventListener('clic
 
 // ---- Cartas Vendidas ----
 
-const vendas = { todas: [], mes: null, origem: '' };
+// Custo e lucro abrem sempre escondidos (a tela pode estar à vista de outros).
+const vendas = { todas: [], mes: null, origem: '', lucroVisivel: false };
 
 async function carregarCartasVendidas() {
     const [propriasRes, parceirosRes, parceirosListRes, configRes] = await Promise.all([
@@ -591,9 +592,10 @@ function montarFiltrosDeVendidas() {
 function desenharVendidas() {
     const visiveis = filtrarVendidas(vendas.todas, vendas);
     const r = resumirVendidas(visiveis);
+    const reservado = (v) => vendas.lucroVisivel ? v : '••••';
     const itens = [['Vendidas', r.quantidade], ['Crédito', formatarMoedaAdmin(r.credito)],
-        ['Entradas', formatarMoedaAdmin(r.entradas)], ['Custo', formatarMoedaAdmin(r.custo)],
-        ['Lucro', formatarMoedaAdmin(r.lucro)]];
+        ['Entradas', formatarMoedaAdmin(r.entradas)], ['Custo', reservado(formatarMoedaAdmin(r.custo))],
+        ['Lucro', reservado(formatarMoedaAdmin(r.lucro))]];
     document.getElementById('vendidasResumo').innerHTML = itens
         .map(([rotulo, v]) => `<div><span>${rotulo}</span><strong>${v}</strong></div>`).join('')
         + (r.semCusto ? `<p>${r.semCusto} venda(s) sem custo cadastrado: ficam fora do custo e do lucro.</p>` : '');
@@ -607,8 +609,8 @@ function desenharVendidas() {
             <td>${v.tipo}</td>
             <td>${formatarMoedaAdmin(v.credito)}</td>
             <td>${formatarMoedaAdmin(v.entrada)}</td>
-            <td>${moedaOuTraco(v.custo)}</td>
-            <td>${moedaOuTraco(v.lucro)}</td>
+            <td>${reservado(moedaOuTraco(v.custo))}</td>
+            <td>${reservado(moedaOuTraco(v.lucro))}</td>
             <td>${v.prazo}x ${formatarMoedaAdmin(v.parcela)}</td>
             <td>${escaparHtml(v.vencimento)}</td>
             <td>${v.compradoPor ? escaparHtml(v.compradoPor) : ''}</td>
@@ -618,6 +620,12 @@ function desenharVendidas() {
     `).join('') : '<tr><td colspan="14">Nenhuma venda neste filtro.</td></tr>';
 }
 
+document.getElementById('alternarLucroBtn').addEventListener('click', (e) => {
+    vendas.lucroVisivel = !vendas.lucroVisivel;
+    e.currentTarget.textContent = vendas.lucroVisivel ? '🙈 Ocultar lucro' : '👁️ Mostrar lucro';
+    e.currentTarget.setAttribute('aria-pressed', String(vendas.lucroVisivel));
+    desenharVendidas();
+});
 document.getElementById('vendidasMes').addEventListener('change', (e) => { vendas.mes = e.target.value; desenharVendidas(); });
 document.getElementById('vendidasOrigem').addEventListener('change', (e) => { vendas.origem = e.target.value; desenharVendidas(); });
 document.getElementById('exportarVendidasBtn').addEventListener('click', () => {
